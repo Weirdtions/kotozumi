@@ -1,11 +1,15 @@
 //! Secondary reader window lifecycle, WebSocket texthooker controls and line history.
 
+use std::time::Duration;
+
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 use crate::db::models::{AppSettings, TextLine};
 use crate::error::AppResult;
 use crate::events::{
-    TelemetrySnapshot, TexthookStatusEvent, SETTINGS_UPDATED, TELEMETRY_UPDATED,
+    OpenOnboardingEvent, TelemetrySnapshot, TexthookStatusEvent, OPEN_ONBOARDING,
+    SETTINGS_UPDATED, TELEMETRY_UPDATED,
 };
 use crate::state::AppState;
 use crate::texthook::normalize_ws_url;
@@ -64,8 +68,82 @@ pub async fn set_reader_always_on_top(
     Ok(saved)
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TexthookProbeResult {
+    /// One of: `connected`, `refused`, `timeout`, `invalidUrl`, `error`.
+    pub status: &'static str,
+    pub url: String,
+    pub detail: Option<String>,
+}
+
+/// Performs a quick, non-persistent WebSocket handshake test against `url` (used by onboarding
+/// and settings so the user gets immediate feedback without disrupting the live reader client).
+#[tauri::command]
+pub async fn test_texthook_connection(url: String) -> TexthookProbeResult {
+    let clean = match normalize_ws_url(&url) {
+        Ok(u) => u,
+        Err(err) => {
+            return TexthookProbeResult {
+                status: "invalidUrl",
+                url: url.trim().to_owned(),
+                detail: Some(err.to_string()),
+            };
+        }
+    };
+
+    match tokio::time::timeout(
+        Duration::from_millis(2500),
+        tokio_tungstenite::connect_async(&clean),
+    )
+    .await
+    {
+        Ok(Ok((mut ws, _))) => {
+            let _ = ws.close(None).await;
+            TexthookProbeResult {
+                status: "connected",
+                url: clean,
+                detail: None,
+            }
+        }
+        Ok(Err(err)) => {
+            let detail = err.to_string();
+            let lower = detail.to_ascii_lowercase();
+            let status = if lower.contains("refused") || lower.contains("os error 111") || lower.contains("10061") {
+                "refused"
+            } else {
+                "error"
+            };
+            TexthookProbeResult {
+                status,
+                url: clean,
+                detail: Some(detail),
+            }
+        }
+        Err(_) => TexthookProbeResult {
+            status: "timeout",
+            url: clean,
+            detail: Some("Connection timed out after 2.5s".into()),
+        },
+    }
+}
+
+/// Focuses the main window and opens the interactive Onboarding Guide at the requested step (1..=5).
+#[tauri::command]
+pub fn open_onboarding_guide(app: AppHandle, step: Option<u8>) -> AppResult<()> {
+    if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.unminimize();
+        let _ = main_win.show();
+        let _ = main_win.set_focus();
+    }
+    let clamped = step.unwrap_or(1).clamp(1, 5);
+    app.emit(OPEN_ONBOARDING, OpenOnboardingEvent { step: clamped })?;
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn texthook_connect(
+    app: AppHandle,
     state: State<'_, AppState>,
     url: Option<String>,
 ) -> AppResult<TexthookStatusEvent> {
@@ -73,7 +151,8 @@ pub async fn texthook_connect(
         let clean = normalize_ws_url(&raw_url)?;
         let mut settings = state.repo.get_settings().await?;
         settings.texthook_ws_url = clean.clone();
-        state.repo.save_settings(&settings).await?;
+        let saved = state.repo.save_settings(&settings).await?;
+        let _ = app.emit(SETTINGS_UPDATED, &saved);
         return state.texthook.connect(Some(clean));
     }
     state.texthook.connect(None)
@@ -100,12 +179,21 @@ pub async fn bind_reader_session(
     state: State<'_, AppState>,
     vn_id: Option<i64>,
 ) -> AppResult<TelemetrySnapshot> {
+    let had_manual_activity = {
+        let prev = state.telemetry.snapshot();
+        prev.source == crate::events::TelemetrySource::Manual
+            && prev.lines_read > 0
+            && prev.vn_id != vn_id
+    };
     let running_sid = vn_id.and_then(|id| state.sessions.get(id).map(|g| g.session_id));
     let snapshot = state
         .telemetry
         .bind_manual_or_running(&state.repo, vn_id, running_sid)
         .await?;
     let _ = app.emit(TELEMETRY_UPDATED, &snapshot);
+    if had_manual_activity {
+        crate::commands::sync::trigger_auto_sync_background(app);
+    }
     Ok(snapshot)
 }
 

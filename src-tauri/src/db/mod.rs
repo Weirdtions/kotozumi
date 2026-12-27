@@ -1,5 +1,6 @@
-//! SQLite connection management (WAL) and embedded migrations.
+//! SQLite connection management (WAL), automatic pre-migration backups and embedded migrations.
 
+pub mod backup;
 pub mod models;
 pub mod repository;
 
@@ -14,10 +15,20 @@ use crate::error::AppResult;
 
 pub use repository::Repository;
 
-static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+pub(crate) static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
-/// Opens (creating if needed) the on-disk database in WAL mode and runs migrations.
+/// Opens (creating if needed) the on-disk database in WAL mode, takes an automatic
+/// pre-migration backup in `<parent>/backups` if any migrations are pending, and runs migrations.
 pub async fn connect(path: &Path) -> AppResult<SqlitePool> {
+    let backups_dir = path
+        .parent()
+        .map(|p| p.join("backups"))
+        .unwrap_or_else(|| Path::new("backups").to_path_buf());
+    connect_with_backups(path, &backups_dir).await
+}
+
+/// Opens the database using an explicit backups directory (also used by tests).
+pub async fn connect_with_backups(path: &Path, backups_dir: &Path) -> AppResult<SqlitePool> {
     let options = SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(true)
@@ -32,6 +43,15 @@ pub async fn connect(path: &Path) -> AppResult<SqlitePool> {
         .max_connections(8)
         .connect_with(options)
         .await?;
+
+    backup::backup_before_migration_if_needed(
+        &pool,
+        backups_dir,
+        &MIGRATOR,
+        env!("CARGO_PKG_VERSION"),
+    )
+    .await?;
+
     MIGRATOR.run(&pool).await?;
     Ok(pool)
 }

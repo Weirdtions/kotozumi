@@ -1,4 +1,4 @@
-import { Clock, Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
+import { Clock, Link2, Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
 
 import { CoverArtwork } from "../../components/CoverArtwork";
 import { useI18n } from "../../i18n";
@@ -17,6 +17,7 @@ interface VnCardProps {
   isRunning: boolean;
   isRefreshing: boolean;
   onLaunch: (vn: Vn) => void;
+  onLinkExecutable: (vn: Vn) => void;
   onEdit: (vn: Vn) => void;
   onRefresh: (vn: Vn) => void;
   onDelete: (vn: Vn) => void;
@@ -27,11 +28,13 @@ export function VnCard({
   isRunning,
   isRefreshing,
   onLaunch,
+  onLinkExecutable,
   onEdit,
   onRefresh,
   onDelete,
 }: VnCardProps) {
   const { t } = useI18n();
+  const isUnlinked = !vn.exePath.trim();
   const difficulty = describeDifficulty(vn.difficultyScore);
   const coverageWidth = vn.coveragePct !== null ? Math.min(100, Math.max(0, vn.coveragePct)) : 0;
   const charLabel = formatCharCount(vn.totalCharsJiten);
@@ -63,6 +66,7 @@ export function VnCard({
           title={vn.title}
           originalTitle={vn.originalTitle}
           localPath={vn.coverLocalPath}
+          remoteUrl={vn.coverRemoteUrl}
           cacheKey={vn.lastJitenSyncAt}
           className="transition-transform duration-300 group-hover:scale-[1.03]"
         />
@@ -72,8 +76,8 @@ export function VnCard({
         {/* Bottom gradient for Play CTA */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-ink-950/95 via-ink-950/45 to-transparent" />
 
-        {/* Top-left: Jiten Difficulty badge */}
-        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+        {/* Top-left: Jiten Difficulty badge + Unlinked badge */}
+        <div className="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
           {difficulty ? (
             <span
               title={t("vnCard.diffTip", { score: difficulty.scoreText, label: difficulty.label })}
@@ -87,6 +91,14 @@ export function VnCard({
               Jiten
             </span>
           ) : null}
+          {isUnlinked && (
+            <span
+              title={t("vnCard.linkExecutableTip")}
+              className="rounded-lg border border-sky-400/35 bg-sky-950/85 px-2 py-0.5 text-[10px] font-medium text-sky-200 backdrop-blur-md"
+            >
+              {t("vnCard.unlinkedBadge")}
+            </span>
+          )}
         </div>
 
         {/* Top-right: Running badge OR quick actions */}
@@ -135,21 +147,33 @@ export function VnCard({
           )}
         </div>
 
-        {/* Bottom Play button */}
+        {/* Bottom Play OR Link local executable button */}
         <div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            disabled={isRunning}
-            onClick={() => onLaunch(vn)}
-            className={`flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold shadow-lg transition-all ${
-              isRunning
-                ? "cursor-default border border-emerald-500/35 bg-emerald-950/85 text-emerald-300"
-                : "bg-amber-accent/95 text-ink-950 opacity-95 hover:bg-amber-soft hover:opacity-100"
-            }`}
-          >
-            <Play className="h-3.5 w-3.5 fill-current" />
-            <span>{isRunning ? t("vnCard.playing") : t("vnCard.play")}</span>
-          </button>
+          {isUnlinked ? (
+            <button
+              type="button"
+              onClick={() => onLinkExecutable(vn)}
+              title={t("vnCard.linkExecutableTip")}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-950/90 px-3 py-2 text-xs font-semibold text-sky-200 shadow-lg backdrop-blur-md transition-colors hover:border-sky-300/60 hover:bg-sky-900/90"
+            >
+              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t("vnCard.linkExecutable")}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={isRunning}
+              onClick={() => onLaunch(vn)}
+              className={`flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold shadow-lg transition-all ${
+                isRunning
+                  ? "cursor-default border border-emerald-500/35 bg-emerald-950/85 text-emerald-300"
+                  : "bg-amber-accent/95 text-ink-950 opacity-95 hover:bg-amber-soft hover:opacity-100"
+              }`}
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>{isRunning ? t("vnCard.playing") : t("vnCard.play")}</span>
+            </button>
+          )}
         </div>
       </div>
 

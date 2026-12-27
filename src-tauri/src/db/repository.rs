@@ -2,14 +2,19 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use chrono::{DateTime, Duration, FixedOffset, Local, NaiveDate, Utc};
+use chrono::{DateTime, Duration, FixedOffset, Local, NaiveDate, NaiveDateTime, Utc};
 use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
+use uuid::Uuid;
 
 use super::models::{
-    AppSettings, DailyActivity, JitenMetadata, ReadingSession, StatsOverview, StatsSummary,
-    TextLine, Vn, VnFilter, VnInput, VnProgress,
+    normalize_reading_status, normalize_sync_mode, AppSettings, DailyActivity, JitenMetadata,
+    ReadingSession, StatsOverview, StatsSummary, TextLine, Vn, VnFilter, VnInput, VnProgress,
 };
 use crate::error::{AppError, AppResult};
+use crate::sync::snapshot::{
+    canonical_vn_key, PortableKnownWord, PortablePreferences, PortableProfileSnapshot,
+    PortableSession, PortableVn, SNAPSHOT_SCHEMA_VERSION,
+};
 
 const VN_SELECT: &str = "SELECT v.*, \
      COALESCE((SELECT SUM(s.active_seconds) FROM reading_sessions s WHERE s.vn_id = v.id), 0) \
@@ -35,8 +40,36 @@ struct VnStatMetaRow {
     title: String,
     original_title: Option<String>,
     cover_local_path: Option<String>,
+    cover_remote_url: Option<String>,
     last_jiten_sync_at: Option<DateTime<Utc>>,
     total_chars_jiten: Option<i64>,
+}
+
+#[derive(Debug, FromRow)]
+struct KnownWordRawRow {
+    lemma: String,
+    reading: String,
+    state: String,
+    source: String,
+    updated_at: String,
+    deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct LocalDeviceVnFields {
+    exe_path: String,
+    launch_args: Option<String>,
+    wine_prefix: Option<String>,
+    wine_binary: Option<String>,
+    cover_local_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotApplyStats {
+    pub vns_applied: usize,
+    pub sessions_applied: usize,
+    pub known_words_applied: usize,
 }
 
 #[derive(Default)]
@@ -101,7 +134,7 @@ impl Repository {
 
     pub async fn list_vns(&self, filter: &VnFilter) -> AppResult<Vec<Vn>> {
         let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new(VN_SELECT);
-        qb.push(" WHERE 1 = 1");
+        qb.push(" WHERE v.deleted_at IS NULL");
 
         if let Some(term) = filter
             .search
@@ -135,41 +168,92 @@ impl Repository {
 
     pub async fn get_vn(&self, id: i64) -> AppResult<Option<Vn>> {
         Ok(
-            sqlx::query_as::<_, Vn>(&format!("{VN_SELECT} WHERE v.id = ?"))
-                .bind(id)
-                .fetch_optional(&self.pool)
-                .await?,
+            sqlx::query_as::<_, Vn>(&format!(
+                "{VN_SELECT} WHERE v.id = ? AND v.deleted_at IS NULL"
+            ))
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?,
         )
     }
 
     pub async fn require_vn(&self, id: i64) -> AppResult<Vn> {
         self.get_vn(id)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("La VN #{id} no existe")))
+            .ok_or_else(|| AppError::NotFound(format!("Visual novel #{id} does not exist")))
     }
 
     pub async fn list_jiten_linked(&self) -> AppResult<Vec<Vn>> {
         Ok(sqlx::query_as::<_, Vn>(&format!(
-            "{VN_SELECT} WHERE v.jiten_deck_id IS NOT NULL ORDER BY v.title COLLATE NOCASE"
+            "{VN_SELECT} WHERE v.deleted_at IS NULL AND v.jiten_deck_id IS NOT NULL ORDER BY v.title COLLATE NOCASE"
         ))
         .fetch_all(&self.pool)
         .await?)
     }
 
     pub async fn create_vn(&self, input: &VnInput) -> AppResult<Vn> {
+        let now = Utc::now();
+        let status = normalize_reading_status(input.reading_status.as_deref());
+
+        // If a tombstoned row holds this exact `jiten_deck_id`, resurrect it cleanly
+        // so the UNIQUE constraint does not block re-adding a previously deleted VN.
+        if let Some(deck_id) = input.jiten_deck_id {
+            let tombstoned_id: Option<i64> = sqlx::query_scalar(
+                "SELECT id FROM vns WHERE jiten_deck_id = ? AND deleted_at IS NOT NULL",
+            )
+            .bind(deck_id)
+            .fetch_optional(&self.pool)
+            .await?;
+
+            if let Some(existing_id) = tombstoned_id {
+                sqlx::query(
+                    "UPDATE vns SET \
+                       title = ?1, original_title = ?2, reading_status = ?3, exe_path = ?4, \
+                       launch_args = ?5, wine_prefix = ?6, wine_binary = ?7, \
+                       cover_remote_url = ?8, notes = ?9, vndb_id = ?10, \
+                       vn_uuid = COALESCE(vn_uuid, ?11), \
+                       updated_at = ?12, deleted_at = NULL \
+                     WHERE id = ?13",
+                )
+                .bind(&input.title)
+                .bind(&input.original_title)
+                .bind(&status)
+                .bind(&input.exe_path)
+                .bind(&input.launch_args)
+                .bind(&input.wine_prefix)
+                .bind(&input.wine_binary)
+                .bind(&input.cover_remote_url)
+                .bind(&input.notes)
+                .bind(&input.vndb_id)
+                .bind(Uuid::new_v4().to_string())
+                .bind(now)
+                .bind(existing_id)
+                .execute(&self.pool)
+                .await?;
+                return self.require_vn(existing_id).await;
+            }
+        }
+
+        let vn_uuid = Uuid::new_v4().to_string();
         let id = sqlx::query(
-            "INSERT INTO vns (title, original_title, exe_path, launch_args, wine_prefix, wine_binary, \
-             jiten_deck_id, vndb_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO vns (vn_uuid, title, original_title, reading_status, exe_path, launch_args, \
+             wine_prefix, wine_binary, cover_remote_url, notes, jiten_deck_id, vndb_id, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
+        .bind(&vn_uuid)
         .bind(&input.title)
         .bind(&input.original_title)
+        .bind(&status)
         .bind(&input.exe_path)
         .bind(&input.launch_args)
         .bind(&input.wine_prefix)
         .bind(&input.wine_binary)
+        .bind(&input.cover_remote_url)
+        .bind(&input.notes)
         .bind(input.jiten_deck_id)
         .bind(&input.vndb_id)
-        .bind(Utc::now())
+        .bind(now)
+        .bind(now)
         .execute(&self.pool)
         .await
         .map_err(map_unique_violation)?
@@ -180,17 +264,22 @@ impl Repository {
     /// Updates user-editable fields. If the Jiten deck changes, cached Jiten
     /// metadata is invalidated (SQLite evaluates SET expressions on the old row).
     pub async fn update_vn(&self, id: i64, input: &VnInput) -> AppResult<Vn> {
+        let now = Utc::now();
+        let status = normalize_reading_status(input.reading_status.as_deref());
         let affected = sqlx::query(
             "UPDATE vns SET \
                title = ?1, original_title = ?2, exe_path = ?3, launch_args = ?4, \
                wine_prefix = ?5, wine_binary = ?6, vndb_id = ?8, \
+               reading_status = ?9, notes = ?10, \
+               cover_remote_url = COALESCE(?11, CASE WHEN jiten_deck_id IS ?7 THEN cover_remote_url ELSE NULL END), \
                total_chars_jiten   = CASE WHEN jiten_deck_id IS ?7 THEN total_chars_jiten   ELSE NULL END, \
                difficulty_score    = CASE WHEN jiten_deck_id IS ?7 THEN difficulty_score    ELSE NULL END, \
                coverage_pct        = CASE WHEN jiten_deck_id IS ?7 THEN coverage_pct        ELSE NULL END, \
                unique_coverage_pct = CASE WHEN jiten_deck_id IS ?7 THEN unique_coverage_pct ELSE NULL END, \
                last_jiten_sync_at  = CASE WHEN jiten_deck_id IS ?7 THEN last_jiten_sync_at  ELSE NULL END, \
-               jiten_deck_id = ?7 \
-             WHERE id = ?9",
+               jiten_deck_id = ?7, \
+               updated_at = ?12 \
+             WHERE id = ?13 AND deleted_at IS NULL",
         )
         .bind(&input.title)
         .bind(&input.original_title)
@@ -200,24 +289,63 @@ impl Repository {
         .bind(&input.wine_binary)
         .bind(input.jiten_deck_id)
         .bind(&input.vndb_id)
+        .bind(&status)
+        .bind(&input.notes)
+        .bind(&input.cover_remote_url)
+        .bind(now)
         .bind(id)
         .execute(&self.pool)
         .await
         .map_err(map_unique_violation)?
         .rows_affected();
         if affected == 0 {
-            return Err(AppError::NotFound(format!("La VN #{id} no existe")));
+            return Err(AppError::NotFound(format!("Visual novel #{id} does not exist")));
         }
         self.require_vn(id).await
     }
 
-    /// Deletes a VN (sessions and text lines cascade). Returns the deleted row.
+    /// Links a local executable path onto an existing (possibly synced) VN without altering
+    /// portable metadata.
+    pub async fn link_vn_executable(&self, id: i64, exe_path: &str) -> AppResult<Vn> {
+        let trimmed = exe_path.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::Validation("Executable path cannot be empty".into()));
+        }
+        let affected = sqlx::query(
+            "UPDATE vns SET exe_path = ? WHERE id = ? AND deleted_at IS NULL",
+        )
+        .bind(trimmed)
+        .bind(id)
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        if affected == 0 {
+            return Err(AppError::NotFound(format!("Visual novel #{id} does not exist")));
+        }
+        self.require_vn(id).await
+    }
+
+    /// Soft-deletes a VN with a tombstone (`deleted_at`) so multi-device sync propagates
+    /// the deletion, while clearing local sessions and text lines for clean local stats.
     pub async fn delete_vn(&self, id: i64) -> AppResult<Vn> {
         let vn = self.require_vn(id).await?;
-        sqlx::query("DELETE FROM vns WHERE id = ?")
+        let now = Utc::now();
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("DELETE FROM text_lines WHERE vn_id = ?")
             .bind(id)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await?;
+        sqlx::query("DELETE FROM reading_sessions WHERE vn_id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE vns SET deleted_at = ?, updated_at = ? WHERE id = ?")
+            .bind(now)
+            .bind(now)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
         Ok(vn)
     }
 
@@ -231,17 +359,20 @@ impl Repository {
             "UPDATE vns SET jiten_deck_id = ?, \
                original_title = COALESCE(original_title, ?), \
                vndb_id = COALESCE(vndb_id, ?), \
+               cover_remote_url = COALESCE(?, cover_remote_url), \
                total_chars_jiten = ?, difficulty_score = ?, coverage_pct = ?, \
-               unique_coverage_pct = ?, last_jiten_sync_at = ? \
-             WHERE id = ?",
+               unique_coverage_pct = ?, last_jiten_sync_at = ?, updated_at = ? \
+             WHERE id = ? AND deleted_at IS NULL",
         )
         .bind(meta.deck_id)
         .bind(&meta.original_title)
         .bind(&meta.vndb_id)
+        .bind(&meta.cover_url)
         .bind(meta.total_chars)
         .bind(meta.difficulty)
         .bind(meta.coverage)
         .bind(meta.unique_coverage)
+        .bind(synced_at)
         .bind(synced_at)
         .bind(id)
         .execute(&self.pool)
@@ -263,17 +394,22 @@ impl Repository {
     // Reading sessions
     // -----------------------------------------------------------------------
 
-    /// Opens a session and bumps `vns.last_played_at` atomically.
+    /// Opens a session with an immutable UUID and bumps `vns.last_played_at` atomically.
     pub async fn start_session(&self, vn_id: i64, at: DateTime<Utc>) -> AppResult<ReadingSession> {
+        let device_id = self.get_or_create_device_id().await?;
+        let session_uuid = Uuid::new_v4().to_string();
         let mut tx = self.pool.begin().await?;
         let session = sqlx::query_as::<_, ReadingSession>(
-            "INSERT INTO reading_sessions (vn_id, started_at) VALUES (?, ?) RETURNING *",
+            "INSERT INTO reading_sessions (vn_id, session_uuid, device_id, started_at) VALUES (?, ?, ?, ?) RETURNING *",
         )
         .bind(vn_id)
+        .bind(&session_uuid)
+        .bind(&device_id)
         .bind(at)
         .fetch_one(&mut *tx)
         .await?;
-        sqlx::query("UPDATE vns SET last_played_at = ? WHERE id = ?")
+        sqlx::query("UPDATE vns SET last_played_at = ?, updated_at = COALESCE(updated_at, ?) WHERE id = ?")
+            .bind(at)
             .bind(at)
             .bind(vn_id)
             .execute(&mut *tx)
@@ -469,14 +605,17 @@ impl Repository {
         today: NaiveDate,
     ) -> AppResult<StatsOverview> {
         let sessions = sqlx::query_as::<_, SessionStatRow>(
-            "SELECT vn_id, started_at, active_seconds, chars_read, lines_read FROM reading_sessions",
+            "SELECT s.vn_id, s.started_at, s.active_seconds, s.chars_read, s.lines_read \
+             FROM reading_sessions s \
+             JOIN vns v ON v.id = s.vn_id AND v.deleted_at IS NULL",
         )
         .fetch_all(&self.pool)
         .await?;
 
         let vns = sqlx::query_as::<_, VnStatMetaRow>(
-            "SELECT id, title, original_title, cover_local_path, last_jiten_sync_at, total_chars_jiten \
-             FROM vns",
+            "SELECT id, title, original_title, cover_local_path, cover_remote_url, \
+                    last_jiten_sync_at, total_chars_jiten \
+             FROM vns WHERE deleted_at IS NULL",
         )
         .fetch_all(&self.pool)
         .await?;
@@ -574,6 +713,7 @@ impl Repository {
                     title: vn.title,
                     original_title: vn.original_title,
                     cover_local_path: vn.cover_local_path,
+                    cover_remote_url: vn.cover_remote_url,
                     last_jiten_sync_at: vn.last_jiten_sync_at,
                     chars_read: bucket.chars_read,
                     active_seconds: bucket.active_seconds,
@@ -612,13 +752,121 @@ impl Repository {
     // Settings
     // -----------------------------------------------------------------------
 
-    async fn get_setting(&self, key: &str) -> AppResult<Option<String>> {
+    pub async fn get_setting(&self, key: &str) -> AppResult<Option<String>> {
         Ok(
             sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
                 .bind(key)
                 .fetch_optional(&self.pool)
                 .await?,
         )
+    }
+
+    pub async fn set_setting(&self, key: &str, value: Option<&str>) -> AppResult<()> {
+        let now = Utc::now();
+        match value.map(str::trim).filter(|v| !v.is_empty()) {
+            Some(v) => {
+                sqlx::query(
+                    "INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?) \
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                )
+                .bind(key)
+                .bind(v)
+                .bind(now)
+                .execute(&self.pool)
+                .await?;
+            }
+            None => {
+                sqlx::query("DELETE FROM app_settings WHERE key = ?")
+                    .bind(key)
+                    .execute(&self.pool)
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Returns the stable per-device UUID stored in `app_settings`, creating one if needed.
+    pub async fn get_or_create_device_id(&self) -> AppResult<String> {
+        if let Some(id) = self.get_setting(AppSettings::KEY_SYNC_DEVICE_ID).await? {
+            if !id.trim().is_empty() {
+                return Ok(id);
+            }
+        }
+        let generated = Uuid::new_v4().to_string();
+        sqlx::query("INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)")
+            .bind(AppSettings::KEY_SYNC_DEVICE_ID)
+            .bind(&generated)
+            .bind(Utc::now())
+            .execute(&self.pool)
+            .await?;
+        Ok(self
+            .get_setting(AppSettings::KEY_SYNC_DEVICE_ID)
+            .await?
+            .unwrap_or(generated))
+    }
+
+    /// Ensures the device UUID, every VN UUID, every session UUID, and the portable preferences
+    /// timestamp are populated (idempotent upgrade backfill for pre-v1.1.0 databases).
+    pub async fn ensure_sync_identities(&self) -> AppResult<String> {
+        let device_id = self.get_or_create_device_id().await?;
+        let now = Utc::now();
+
+        let vn_ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM vns WHERE vn_uuid IS NULL")
+            .fetch_all(&self.pool)
+            .await?;
+        if !vn_ids.is_empty() {
+            let mut tx = self.pool.begin().await?;
+            for id in vn_ids {
+                sqlx::query(
+                    "UPDATE vns SET vn_uuid = ?, \
+                     updated_at = COALESCE(updated_at, last_played_at, last_jiten_sync_at, created_at, ?) \
+                     WHERE id = ? AND vn_uuid IS NULL",
+                )
+                .bind(Uuid::new_v4().to_string())
+                .bind(now)
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+            }
+            tx.commit().await?;
+        }
+
+        let session_ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM reading_sessions WHERE session_uuid IS NULL OR device_id IS NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        if !session_ids.is_empty() {
+            let mut tx = self.pool.begin().await?;
+            for id in session_ids {
+                sqlx::query(
+                    "UPDATE reading_sessions \
+                     SET session_uuid = COALESCE(session_uuid, ?), \
+                         device_id = COALESCE(device_id, ?) \
+                     WHERE id = ?",
+                )
+                .bind(Uuid::new_v4().to_string())
+                .bind(&device_id)
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+            }
+            tx.commit().await?;
+        }
+
+        if self
+            .get_setting(AppSettings::KEY_PREFERENCES_UPDATED_AT)
+            .await?
+            .is_none()
+        {
+            self.set_setting(
+                AppSettings::KEY_PREFERENCES_UPDATED_AT,
+                Some(&now.to_rfc3339()),
+            )
+            .await?;
+        }
+
+        Ok(device_id)
     }
 
     pub async fn get_settings(&self) -> AppResult<AppSettings> {
@@ -629,9 +877,13 @@ impl Repository {
         let parse_u64 = |v: Option<String>, fallback: u64| {
             v.and_then(|s| s.parse::<u64>().ok()).unwrap_or(fallback)
         };
+        let parse_u32 = |v: Option<String>, fallback: u32| {
+            v.and_then(|s| s.parse::<u32>().ok()).unwrap_or(fallback)
+        };
         let parse_u16 = |v: Option<String>, fallback: u16| {
             v.and_then(|s| s.parse::<u16>().ok()).unwrap_or(fallback)
         };
+        let parse_i64 = |v: Option<String>| v.and_then(|s| s.parse::<i64>().ok()).filter(|&n| n > 0);
         let parse_f32 = |v: Option<String>, fallback: f32| {
             v.and_then(|s| s.parse::<f32>().ok()).unwrap_or(fallback)
         };
@@ -681,11 +933,41 @@ impl Repository {
                     .await?,
                 defaults.reader_always_on_top,
             ),
+            onboarding_completed: parse_bool(
+                self.get_setting(AppSettings::KEY_ONBOARDING_COMPLETED)
+                    .await?,
+                defaults.onboarding_completed,
+            ),
+            onboarding_version: parse_u32(
+                self.get_setting(AppSettings::KEY_ONBOARDING_VERSION).await?,
+                defaults.onboarding_version,
+            ),
+            daily_char_goal: parse_i64(self.get_setting(AppSettings::KEY_DAILY_CHAR_GOAL).await?),
+            sync_mode: self
+                .get_setting(AppSettings::KEY_SYNC_MODE)
+                .await?
+                .map(|s| normalize_sync_mode(&s))
+                .unwrap_or(defaults.sync_mode),
+            sync_folder_path: self.get_setting(AppSettings::KEY_SYNC_FOLDER_PATH).await?,
+            sync_auto_enabled: parse_bool(
+                self.get_setting(AppSettings::KEY_SYNC_AUTO_ENABLED).await?,
+                defaults.sync_auto_enabled,
+            ),
+            sync_last_at: self.get_setting(AppSettings::KEY_SYNC_LAST_AT).await?,
+            sync_github_user: self.get_setting(AppSettings::KEY_SYNC_GITHUB_USER).await?,
+            sync_github_gist_id: self
+                .get_setting(AppSettings::KEY_SYNC_GITHUB_GIST_ID)
+                .await?,
+            sync_github_client_id: self
+                .get_setting(AppSettings::KEY_SYNC_GITHUB_CLIENT_ID)
+                .await?,
         })
     }
 
     /// Persists settings; blank / `None` optional strings delete their key.
+    /// Bumps `sync.preferences_updated_at` whenever portable preferences change.
     pub async fn save_settings(&self, settings: &AppSettings) -> AppResult<AppSettings> {
+        let previous = self.get_settings().await?;
         let ui_language = normalize_ui_language(&settings.ui_language);
         let ws_url = settings.texthook_ws_url.trim().to_owned();
         let ws_url = if ws_url.is_empty() {
@@ -703,8 +985,21 @@ impl Repository {
         } else {
             font_family
         };
+        let sync_mode = normalize_sync_mode(&settings.sync_mode);
+        let daily_char_goal = settings.daily_char_goal.filter(|&g| g > 0);
 
-        let entries: [(&str, Option<String>); 12] = [
+        let portable_changed = previous.ui_language != ui_language
+            || previous.texthook_ws_url != ws_url
+            || previous.texthook_dedup_ms != dedup_ms
+            || previous.afk_timeout_secs != afk_secs
+            || previous.auto_open_reader != settings.auto_open_reader
+            || previous.reader_font_size != font_size
+            || (previous.reader_line_height - line_height).abs() > 0.005
+            || previous.reader_font_family != font_family
+            || previous.daily_char_goal != daily_char_goal;
+
+        let now = Utc::now();
+        let mut entries: Vec<(&str, Option<String>)> = vec![
             (
                 AppSettings::KEY_WINE_BINARY,
                 settings.default_wine_binary.clone(),
@@ -744,10 +1039,49 @@ impl Repository {
                 AppSettings::KEY_READER_ALWAYS_ON_TOP,
                 Some(settings.reader_always_on_top.to_string()),
             ),
+            (
+                AppSettings::KEY_ONBOARDING_COMPLETED,
+                Some(settings.onboarding_completed.to_string()),
+            ),
+            (
+                AppSettings::KEY_ONBOARDING_VERSION,
+                Some(settings.onboarding_version.to_string()),
+            ),
+            (
+                AppSettings::KEY_DAILY_CHAR_GOAL,
+                daily_char_goal.map(|g| g.to_string()),
+            ),
+            (AppSettings::KEY_SYNC_MODE, Some(sync_mode)),
+            (
+                AppSettings::KEY_SYNC_FOLDER_PATH,
+                settings.sync_folder_path.clone(),
+            ),
+            (
+                AppSettings::KEY_SYNC_AUTO_ENABLED,
+                Some(settings.sync_auto_enabled.to_string()),
+            ),
+            (AppSettings::KEY_SYNC_LAST_AT, settings.sync_last_at.clone()),
+            (
+                AppSettings::KEY_SYNC_GITHUB_USER,
+                settings.sync_github_user.clone(),
+            ),
+            (
+                AppSettings::KEY_SYNC_GITHUB_GIST_ID,
+                settings.sync_github_gist_id.clone(),
+            ),
+            (
+                AppSettings::KEY_SYNC_GITHUB_CLIENT_ID,
+                settings.sync_github_client_id.clone(),
+            ),
         ];
+        if portable_changed {
+            entries.push((
+                AppSettings::KEY_PREFERENCES_UPDATED_AT,
+                Some(now.to_rfc3339()),
+            ));
+        }
 
         let mut tx = self.pool.begin().await?;
-        let now = Utc::now();
         for (key, value) in entries {
             match value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
                 Some(v) => {
@@ -772,6 +1106,514 @@ impl Repository {
         tx.commit().await?;
         self.get_settings().await
     }
+
+    // -----------------------------------------------------------------------
+    // Portable profile snapshots (backup & multi-device sync)
+    // -----------------------------------------------------------------------
+
+    /// Exports ONLY portable data (VNs + tombstones, reading sessions, known words + tombstones,
+    /// and portable preferences). Local-only paths, Wine settings, capture/audio config, and
+    /// keyring credentials are strictly excluded.
+    pub async fn export_portable_snapshot(
+        &self,
+        device_id: &str,
+    ) -> AppResult<PortableProfileSnapshot> {
+        let ensured_device = self.ensure_sync_identities().await?;
+        let effective_device = if device_id.trim().is_empty() {
+            ensured_device
+        } else {
+            device_id.to_owned()
+        };
+
+        let all_vns: Vec<Vn> = sqlx::query_as::<_, Vn>(VN_SELECT)
+            .fetch_all(&self.pool)
+            .await?;
+
+        let mut vn_id_to_meta: HashMap<i64, (String, String, bool)> = HashMap::new();
+        let mut portable_vns: Vec<PortableVn> = Vec::with_capacity(all_vns.len());
+        for vn in all_vns {
+            let vn_uuid = vn
+                .vn_uuid
+                .unwrap_or_else(|| format!("legacy-vn-{}", vn.id));
+            let key = canonical_vn_key(vn.vndb_id.as_deref(), vn.jiten_deck_id, &vn_uuid);
+            let is_deleted = vn.deleted_at.is_some();
+            vn_id_to_meta.insert(vn.id, (key.clone(), vn_uuid.clone(), is_deleted));
+            portable_vns.push(PortableVn {
+                key,
+                vn_uuid,
+                title: vn.title,
+                original_title: vn.original_title,
+                reading_status: vn.reading_status,
+                jiten_deck_id: vn.jiten_deck_id,
+                vndb_id: vn.vndb_id,
+                total_chars_jiten: vn.total_chars_jiten,
+                difficulty_score: vn.difficulty_score,
+                coverage_pct: vn.coverage_pct,
+                unique_coverage_pct: vn.unique_coverage_pct,
+                cover_remote_url: vn.cover_remote_url,
+                notes: vn.notes,
+                last_jiten_sync_at: vn.last_jiten_sync_at,
+                last_played_at: vn.last_played_at,
+                created_at: vn.created_at,
+                updated_at: vn.updated_at.unwrap_or(vn.created_at),
+                deleted_at: vn.deleted_at,
+            });
+        }
+        portable_vns.sort_by(|a, b| a.key.cmp(&b.key).then_with(|| a.vn_uuid.cmp(&b.vn_uuid)));
+
+        let raw_sessions: Vec<ReadingSession> =
+            sqlx::query_as::<_, ReadingSession>("SELECT * FROM reading_sessions ORDER BY started_at ASC")
+                .fetch_all(&self.pool)
+                .await?;
+        let mut portable_sessions: Vec<PortableSession> = Vec::with_capacity(raw_sessions.len());
+        for s in raw_sessions {
+            let Some((vn_key, vn_uuid, is_deleted)) = vn_id_to_meta.get(&s.vn_id) else {
+                continue;
+            };
+            if *is_deleted {
+                continue;
+            }
+            portable_sessions.push(PortableSession {
+                session_id: s
+                    .session_uuid
+                    .unwrap_or_else(|| format!("legacy-session-{}", s.id)),
+                vn_key: vn_key.clone(),
+                vn_uuid: vn_uuid.clone(),
+                device_id: s.device_id.unwrap_or_else(|| effective_device.clone()),
+                started_at: s.started_at,
+                ended_at: s.ended_at,
+                chars_read: s.chars_read,
+                active_seconds: s.active_seconds,
+                lines_read: s.lines_read,
+            });
+        }
+        portable_sessions.sort_by(|a, b| {
+            a.started_at
+                .cmp(&b.started_at)
+                .then_with(|| a.session_id.cmp(&b.session_id))
+        });
+
+        let raw_words: Vec<KnownWordRawRow> = sqlx::query_as(
+            "SELECT lemma, reading, state, source, updated_at, deleted_at FROM known_words \
+             ORDER BY lemma ASC, reading ASC",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let portable_words: Vec<PortableKnownWord> = raw_words
+            .into_iter()
+            .map(|w| PortableKnownWord {
+                lemma: w.lemma,
+                reading: w.reading,
+                state: w.state,
+                source: w.source,
+                updated_at: parse_db_timestamp(&w.updated_at),
+                deleted_at: w.deleted_at.as_deref().map(parse_db_timestamp),
+            })
+            .collect();
+
+        let settings = self.get_settings().await?;
+        let prefs_updated_at = self
+            .get_setting(AppSettings::KEY_PREFERENCES_UPDATED_AT)
+            .await?
+            .as_deref()
+            .map(parse_db_timestamp)
+            .unwrap_or_else(Utc::now);
+        let revision = self
+            .get_setting(AppSettings::KEY_SYNC_REVISION)
+            .await?
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0);
+
+        Ok(PortableProfileSnapshot {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
+            revision,
+            exported_at: Utc::now(),
+            device_id: effective_device,
+            vns: portable_vns,
+            sessions: portable_sessions,
+            known_words: portable_words,
+            preferences: PortablePreferences {
+                updated_at: prefs_updated_at,
+                ui_language: settings.ui_language,
+                theme: "dark".to_owned(),
+                reader_font_size: settings.reader_font_size,
+                reader_line_height: settings.reader_line_height,
+                reader_font_family: settings.reader_font_family,
+                afk_timeout_secs: settings.afk_timeout_secs,
+                texthook_ws_url: settings.texthook_ws_url,
+                texthook_dedup_ms: settings.texthook_dedup_ms,
+                auto_open_reader: settings.auto_open_reader,
+                daily_char_goal: settings.daily_char_goal,
+            },
+        })
+    }
+
+    /// Applies a validated [`PortableProfileSnapshot`] into SQLite atomically while preserving
+    /// every device-local binding (`exe_path`, `launch_args`, `wine_prefix`, `wine_binary`,
+    /// `cover_local_path`, and Linux Wine/global launch preferences).
+    pub async fn apply_portable_snapshot(
+        &self,
+        snapshot: &PortableProfileSnapshot,
+        replace_mode: bool,
+    ) -> AppResult<SnapshotApplyStats> {
+        snapshot.validate()?;
+        let _ = self.ensure_sync_identities().await?;
+
+        let mut tx = self.pool.begin().await?;
+        let existing_vns: Vec<Vn> = sqlx::query_as::<_, Vn>(VN_SELECT)
+            .fetch_all(&mut *tx)
+            .await?;
+
+        // Snapshot local device fields keyed by uuid/vndb/jiten so even Replace mode keeps
+        // local executable paths on matching VNs without forcing re-linking.
+        let mut local_by_uuid: HashMap<String, (i64, LocalDeviceVnFields)> = HashMap::new();
+        let mut local_by_vndb: HashMap<String, (i64, LocalDeviceVnFields)> = HashMap::new();
+        let mut local_by_jiten: HashMap<i64, (i64, LocalDeviceVnFields)> = HashMap::new();
+
+        for ev in &existing_vns {
+            let fields = LocalDeviceVnFields {
+                exe_path: ev.exe_path.clone(),
+                launch_args: ev.launch_args.clone(),
+                wine_prefix: ev.wine_prefix.clone(),
+                wine_binary: ev.wine_binary.clone(),
+                cover_local_path: ev.cover_local_path.clone(),
+            };
+            if let Some(u) = ev.vn_uuid.as_ref().filter(|s| !s.is_empty()) {
+                local_by_uuid.insert(u.clone(), (ev.id, fields.clone()));
+            }
+            if let Some(v) = ev
+                .vndb_id
+                .as_deref()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty())
+            {
+                local_by_vndb.insert(v, (ev.id, fields.clone()));
+            }
+            if let Some(j) = ev.jiten_deck_id {
+                local_by_jiten.insert(j, (ev.id, fields));
+            }
+        }
+
+        if replace_mode {
+            sqlx::query("DELETE FROM text_lines").execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM reading_sessions")
+                .execute(&mut *tx)
+                .await?;
+            sqlx::query("DELETE FROM vns").execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM known_words")
+                .execute(&mut *tx)
+                .await?;
+        }
+
+        let mut key_to_local_id: HashMap<String, i64> = HashMap::new();
+        let mut uuid_to_local_id: HashMap<String, i64> = HashMap::new();
+        let mut active_local_ids: BTreeSet<i64> = BTreeSet::new();
+        let mut stats = SnapshotApplyStats::default();
+
+        for pvn in &snapshot.vns {
+            let vndb_norm = pvn
+                .vndb_id
+                .as_deref()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty());
+            let matched = local_by_uuid
+                .get(&pvn.vn_uuid)
+                .or_else(|| vndb_norm.as_ref().and_then(|v| local_by_vndb.get(v)))
+                .or_else(|| pvn.jiten_deck_id.and_then(|j| local_by_jiten.get(&j)))
+                .cloned();
+
+            let status = normalize_reading_status(Some(&pvn.reading_status));
+            let local_id = if !replace_mode {
+                if let Some((existing_id, _)) = matched {
+                    // Release jiten_deck_id on any other tombstoned row if needed to prevent UNIQUE clash.
+                    if let Some(deck_id) = pvn.jiten_deck_id {
+                        sqlx::query(
+                            "UPDATE vns SET jiten_deck_id = NULL WHERE jiten_deck_id = ? AND id != ? AND deleted_at IS NOT NULL",
+                        )
+                        .bind(deck_id)
+                        .bind(existing_id)
+                        .execute(&mut *tx)
+                        .await?;
+                    }
+                    sqlx::query(
+                        "UPDATE vns SET \
+                           vn_uuid = ?1, title = ?2, original_title = ?3, reading_status = ?4, \
+                           jiten_deck_id = ?5, vndb_id = ?6, total_chars_jiten = ?7, \
+                           difficulty_score = ?8, coverage_pct = ?9, unique_coverage_pct = ?10, \
+                           cover_remote_url = ?11, notes = ?12, last_jiten_sync_at = ?13, \
+                           last_played_at = ?14, created_at = ?15, updated_at = ?16, deleted_at = ?17 \
+                         WHERE id = ?18",
+                    )
+                    .bind(&pvn.vn_uuid)
+                    .bind(&pvn.title)
+                    .bind(&pvn.original_title)
+                    .bind(&status)
+                    .bind(pvn.jiten_deck_id)
+                    .bind(&pvn.vndb_id)
+                    .bind(pvn.total_chars_jiten)
+                    .bind(pvn.difficulty_score)
+                    .bind(pvn.coverage_pct)
+                    .bind(pvn.unique_coverage_pct)
+                    .bind(&pvn.cover_remote_url)
+                    .bind(&pvn.notes)
+                    .bind(pvn.last_jiten_sync_at)
+                    .bind(pvn.last_played_at)
+                    .bind(pvn.created_at)
+                    .bind(pvn.updated_at)
+                    .bind(pvn.deleted_at)
+                    .bind(existing_id)
+                    .execute(&mut *tx)
+                    .await?;
+
+                    if pvn.deleted_at.is_some() {
+                        sqlx::query("DELETE FROM text_lines WHERE vn_id = ?")
+                            .bind(existing_id)
+                            .execute(&mut *tx)
+                            .await?;
+                        sqlx::query("DELETE FROM reading_sessions WHERE vn_id = ?")
+                            .bind(existing_id)
+                            .execute(&mut *tx)
+                            .await?;
+                    }
+                    existing_id
+                } else {
+                    sqlx::query(
+                        "INSERT INTO vns (vn_uuid, title, original_title, reading_status, exe_path, \
+                         jiten_deck_id, vndb_id, total_chars_jiten, difficulty_score, coverage_pct, \
+                         unique_coverage_pct, cover_remote_url, notes, last_jiten_sync_at, \
+                         last_played_at, created_at, updated_at, deleted_at) \
+                         VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    )
+                    .bind(&pvn.vn_uuid)
+                    .bind(&pvn.title)
+                    .bind(&pvn.original_title)
+                    .bind(&status)
+                    .bind(pvn.jiten_deck_id)
+                    .bind(&pvn.vndb_id)
+                    .bind(pvn.total_chars_jiten)
+                    .bind(pvn.difficulty_score)
+                    .bind(pvn.coverage_pct)
+                    .bind(pvn.unique_coverage_pct)
+                    .bind(&pvn.cover_remote_url)
+                    .bind(&pvn.notes)
+                    .bind(pvn.last_jiten_sync_at)
+                    .bind(pvn.last_played_at)
+                    .bind(pvn.created_at)
+                    .bind(pvn.updated_at)
+                    .bind(pvn.deleted_at)
+                    .execute(&mut *tx)
+                    .await?
+                    .last_insert_rowid()
+                }
+            } else {
+                let local_fields = matched.map(|(_, f)| f);
+                sqlx::query(
+                    "INSERT INTO vns (vn_uuid, title, original_title, reading_status, exe_path, \
+                     launch_args, wine_prefix, wine_binary, cover_local_path, \
+                     jiten_deck_id, vndb_id, total_chars_jiten, difficulty_score, coverage_pct, \
+                     unique_coverage_pct, cover_remote_url, notes, last_jiten_sync_at, \
+                     last_played_at, created_at, updated_at, deleted_at) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                )
+                .bind(&pvn.vn_uuid)
+                .bind(&pvn.title)
+                .bind(&pvn.original_title)
+                .bind(&status)
+                .bind(
+                    local_fields
+                        .as_ref()
+                        .map(|f| f.exe_path.as_str())
+                        .unwrap_or(""),
+                )
+                .bind(local_fields.as_ref().and_then(|f| f.launch_args.as_deref()))
+                .bind(local_fields.as_ref().and_then(|f| f.wine_prefix.as_deref()))
+                .bind(local_fields.as_ref().and_then(|f| f.wine_binary.as_deref()))
+                .bind(
+                    local_fields
+                        .as_ref()
+                        .and_then(|f| f.cover_local_path.as_deref()),
+                )
+                .bind(pvn.jiten_deck_id)
+                .bind(&pvn.vndb_id)
+                .bind(pvn.total_chars_jiten)
+                .bind(pvn.difficulty_score)
+                .bind(pvn.coverage_pct)
+                .bind(pvn.unique_coverage_pct)
+                .bind(&pvn.cover_remote_url)
+                .bind(&pvn.notes)
+                .bind(pvn.last_jiten_sync_at)
+                .bind(pvn.last_played_at)
+                .bind(pvn.created_at)
+                .bind(pvn.updated_at)
+                .bind(pvn.deleted_at)
+                .execute(&mut *tx)
+                .await?
+                .last_insert_rowid()
+            };
+
+            key_to_local_id.insert(pvn.key.clone(), local_id);
+            key_to_local_id.insert(pvn.canonical_key(), local_id);
+            uuid_to_local_id.insert(pvn.vn_uuid.clone(), local_id);
+            if pvn.deleted_at.is_none() {
+                active_local_ids.insert(local_id);
+            }
+            stats.vns_applied += 1;
+        }
+
+        // Upsert reading sessions by immutable `session_uuid`.
+        for ps in &snapshot.sessions {
+            let Some(&vn_id) = key_to_local_id
+                .get(&ps.vn_key)
+                .or_else(|| uuid_to_local_id.get(&ps.vn_uuid))
+            else {
+                continue;
+            };
+            if !active_local_ids.contains(&vn_id) {
+                continue;
+            }
+            sqlx::query(
+                "INSERT INTO reading_sessions \
+                   (vn_id, session_uuid, device_id, started_at, ended_at, active_seconds, chars_read, lines_read) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
+                 ON CONFLICT(session_uuid) WHERE session_uuid IS NOT NULL DO UPDATE SET \
+                   vn_id = excluded.vn_id, \
+                   ended_at = COALESCE(MAX(reading_sessions.ended_at, excluded.ended_at), excluded.ended_at, reading_sessions.ended_at), \
+                   active_seconds = MAX(reading_sessions.active_seconds, excluded.active_seconds), \
+                   chars_read = MAX(reading_sessions.chars_read, excluded.chars_read), \
+                   lines_read = MAX(reading_sessions.lines_read, excluded.lines_read)",
+            )
+            .bind(vn_id)
+            .bind(&ps.session_id)
+            .bind(&ps.device_id)
+            .bind(ps.started_at)
+            .bind(ps.ended_at)
+            .bind(ps.active_seconds.max(0))
+            .bind(ps.chars_read.max(0))
+            .bind(ps.lines_read.max(0))
+            .execute(&mut *tx)
+            .await?;
+            stats.sessions_applied += 1;
+        }
+
+        // Upsert known words (including tombstones).
+        for w in &snapshot.known_words {
+            sqlx::query(
+                "INSERT INTO known_words (lemma, reading, state, source, updated_at, deleted_at) \
+                 VALUES (?, ?, ?, ?, ?, ?) \
+                 ON CONFLICT(lemma, reading) DO UPDATE SET \
+                   state = excluded.state, \
+                   source = excluded.source, \
+                   updated_at = excluded.updated_at, \
+                   deleted_at = excluded.deleted_at",
+            )
+            .bind(&w.lemma)
+            .bind(&w.reading)
+            .bind(&w.state)
+            .bind(&w.source)
+            .bind(w.updated_at.to_rfc3339())
+            .bind(w.deleted_at.map(|d| d.to_rfc3339()))
+            .execute(&mut *tx)
+            .await?;
+            stats.known_words_applied += 1;
+        }
+
+        // Apply portable preferences ONLY (never touches local Wine/runner/global args).
+        let p = &snapshot.preferences;
+        let now = Utc::now();
+        let pref_entries: [(&str, Option<String>); 11] = [
+            (
+                AppSettings::KEY_UI_LANGUAGE,
+                Some(normalize_ui_language(&p.ui_language)),
+            ),
+            (
+                AppSettings::KEY_READER_FONT_SIZE,
+                Some(p.reader_font_size.clamp(12, 48).to_string()),
+            ),
+            (
+                AppSettings::KEY_READER_LINE_HEIGHT,
+                Some(format!("{:.2}", p.reader_line_height.clamp(1.1, 2.8))),
+            ),
+            (
+                AppSettings::KEY_READER_FONT_FAMILY,
+                Some(if p.reader_font_family.trim().is_empty() {
+                    AppSettings::default().reader_font_family
+                } else {
+                    p.reader_font_family.trim().to_owned()
+                }),
+            ),
+            (
+                AppSettings::KEY_AFK_TIMEOUT_SECS,
+                Some(p.afk_timeout_secs.clamp(10, 3600).to_string()),
+            ),
+            (
+                AppSettings::KEY_TEXTHOOK_WS_URL,
+                Some(if p.texthook_ws_url.trim().is_empty() {
+                    AppSettings::default().texthook_ws_url
+                } else {
+                    p.texthook_ws_url.trim().to_owned()
+                }),
+            ),
+            (
+                AppSettings::KEY_TEXTHOOK_DEDUP_MS,
+                Some(p.texthook_dedup_ms.min(10_000).to_string()),
+            ),
+            (
+                AppSettings::KEY_AUTO_OPEN_READER,
+                Some(p.auto_open_reader.to_string()),
+            ),
+            (
+                AppSettings::KEY_DAILY_CHAR_GOAL,
+                p.daily_char_goal.filter(|&g| g > 0).map(|g| g.to_string()),
+            ),
+            (
+                AppSettings::KEY_PREFERENCES_UPDATED_AT,
+                Some(p.updated_at.to_rfc3339()),
+            ),
+            (
+                AppSettings::KEY_SYNC_REVISION,
+                Some(snapshot.revision.to_string()),
+            ),
+        ];
+
+        for (key, value) in pref_entries {
+            match value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+                Some(v) => {
+                    sqlx::query(
+                        "INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?) \
+                         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                    )
+                    .bind(key)
+                    .bind(v)
+                    .bind(now)
+                    .execute(&mut *tx)
+                    .await?;
+                }
+                None => {
+                    sqlx::query("DELETE FROM app_settings WHERE key = ?")
+                        .bind(key)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+            }
+        }
+
+        tx.commit().await?;
+        Ok(stats)
+    }
+}
+
+fn parse_db_timestamp(raw: &str) -> DateTime<Utc> {
+    let trimmed = raw.trim();
+    if let Ok(dt) = DateTime::parse_from_rfc3339(trimmed) {
+        return dt.with_timezone(&Utc);
+    }
+    if let Ok(naive) = NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%d %H:%M:%S%.f") {
+        return naive.and_utc();
+    }
+    if let Ok(naive) = NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%d %H:%M:%S") {
+        return naive.and_utc();
+    }
+    DateTime::<Utc>::UNIX_EPOCH
 }
 
 fn compute_cph(chars: i64, active_seconds: i64) -> f64 {
@@ -1323,6 +2165,13 @@ mod tests {
                 reader_line_height: 1.85,
                 reader_font_family: "serif".into(),
                 reader_always_on_top: true,
+                onboarding_completed: true,
+                onboarding_version: 1,
+                daily_char_goal: Some(15_000),
+                sync_mode: "folder".into(),
+                sync_folder_path: Some("/tmp/sync".into()),
+                sync_auto_enabled: true,
+                ..Default::default()
             })
             .await
             .unwrap();

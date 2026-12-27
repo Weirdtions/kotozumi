@@ -3,6 +3,7 @@ import { BookOpen, Loader2, Plus, SearchX, Settings } from "lucide-react";
 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useI18n } from "../../i18n";
+import { dialogs } from "../../lib/tauri";
 import { useLibraryStore } from "../../store/useLibraryStore";
 import type { Vn } from "../../types/models";
 import { LibraryToolbar } from "./LibraryToolbar";
@@ -24,9 +25,17 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
   const keyStatus = useLibraryStore((s) => s.keyStatus);
 
   const launchVn = useLibraryStore((s) => s.launchVn);
+  const linkVnExecutable = useLibraryStore((s) => s.linkVnExecutable);
+  const platform = useLibraryStore((s) => s.platform);
   const refreshVn = useLibraryStore((s) => s.refreshVn);
   const deleteVn = useLibraryStore((s) => s.deleteVn);
   const resetFilters = useLibraryStore((s) => s.resetFilters);
+
+  const handleLinkExecutable = async (vn: Vn) => {
+    const picked = await dialogs.pickExecutable(!(platform?.usesCompatLayer ?? false));
+    if (!picked) return;
+    await linkVnExecutable(vn.id, picked);
+  };
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingVn, setEditingVn] = useState<Vn | null>(null);
@@ -177,6 +186,7 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
                 isRunning={Boolean(running[vn.id])}
                 isRefreshing={Boolean(refreshingIds[vn.id])}
                 onLaunch={(item) => void launchVn(item.id)}
+                onLinkExecutable={(item) => void handleLinkExecutable(item)}
                 onEdit={openEditModal}
                 onRefresh={(item) => void refreshVn(item.id)}
                 onDelete={setDeletingVn}

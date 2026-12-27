@@ -1,4 +1,4 @@
-import { BarChart3, BookMarked, Cpu, PanelRightOpen, Play, Settings } from "lucide-react";
+import { BarChart3, BookMarked, Cpu, HelpCircle, PanelRightOpen, Play, Settings } from "lucide-react";
 
 import { useI18n } from "../i18n";
 import { useLibraryStore } from "../store/useLibraryStore";
@@ -8,9 +8,10 @@ export type AppView = "library" | "stats" | "settings";
 interface SidebarProps {
   activeView: AppView;
   onSelectView: (view: AppView) => void;
+  onOpenHelp: () => void;
 }
 
-export function Sidebar({ activeView, onSelectView }: SidebarProps) {
+export function Sidebar({ activeView, onSelectView, onOpenHelp }: SidebarProps) {
   const { language, t } = useI18n();
   const vns = useLibraryStore((s) => s.vns);
   const running = useLibraryStore((s) => s.running);
@@ -151,7 +152,7 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
         </div>
       )}
 
-      {/* Footer status */}
+      {/* Footer status + '?' Help button */}
       <div className="border-t border-white/[0.06] px-4 py-3 text-[11px] text-washi-500">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 truncate">
@@ -166,7 +167,18 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
                 : t("common.detecting")}
             </span>
           </span>
-          {appInfo && <span className="shrink-0 font-mono text-[10px] opacity-75">v{appInfo.version}</span>}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {appInfo && <span className="font-mono text-[10px] opacity-75">v{appInfo.version}</span>}
+            <button
+              type="button"
+              onClick={onOpenHelp}
+              title={t("sidebar.helpGuide")}
+              aria-label={t("sidebar.helpGuide")}
+              className="rounded-md p-1 text-washi-400 transition-colors hover:bg-white/10 hover:text-amber-soft"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     </aside>

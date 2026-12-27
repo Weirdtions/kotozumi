@@ -2,15 +2,21 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { translate } from "../i18n";
 
 import type {
   AppError,
+  DeviceFlowStart,
   DictionaryMatch,
   DictionaryPreferences,
   DictionaryStatus,
+  GitHubAuthPollResult,
+  ImportMode,
+  ImportOutcome,
   MiningSettings,
+  OpenOnboardingEvent,
+  PortableExportSummary,
   RecordingStatus,
   MediaPreview,
   MineResult,
@@ -29,7 +35,10 @@ import type {
   SaveVnResult,
   SessionEvent,
   StatsOverview,
+  SyncOutcome,
+  SyncStatus,
   TelemetrySnapshot,
+  TexthookProbeResult,
   TextLine,
   TexthookStatusEvent,
   Vn,
@@ -85,6 +94,8 @@ export const api = {
   createVn: (input: VnInput) => call<SaveVnResult>("create_vn", { input }),
   updateVn: (id: number, input: VnInput) =>
     call<SaveVnResult>("update_vn", { id, input }),
+  linkVnExecutable: (id: number, exePath: string) =>
+    call<Vn>("link_vn_executable", { id, exePath }),
   deleteVn: (id: number) => call<void>("delete_vn", { id }),
   listSessions: (vnId: number) =>
     call<ReadingSession[]>("list_sessions", { vnId }),
@@ -105,6 +116,10 @@ export const api = {
   openReaderWindow: () => call<void>("open_reader_window"),
   setReaderAlwaysOnTop: (alwaysOnTop: boolean) =>
     call<AppSettings>("set_reader_always_on_top", { alwaysOnTop }),
+  testTexthookConnection: (url: string) =>
+    call<TexthookProbeResult>("test_texthook_connection", { url }),
+  openOnboardingGuide: (step = 1) =>
+    call<void>("open_onboarding_guide", { step }),
   texthookConnect: (url?: string | null) =>
     call<TexthookStatusEvent>("texthook_connect", { url: url ?? null }),
   texthookDisconnect: () => call<TexthookStatusEvent>("texthook_disconnect"),
@@ -155,6 +170,35 @@ export const events = {
     cb: (e: AppSettings) => void,
   ): Promise<UnlistenFn> =>
     listen<AppSettings>("settings-updated", (e) => cb(e.payload)),
+  onOpenOnboarding: (
+    cb: (e: OpenOnboardingEvent) => void,
+  ): Promise<UnlistenFn> =>
+    listen<OpenOnboardingEvent>("open-onboarding", (e) => cb(e.payload)),
+  onSyncStatusUpdated: (
+    cb: (e: SyncStatus) => void,
+  ): Promise<UnlistenFn> =>
+    listen<SyncStatus>("sync-status-updated", (e) => cb(e.payload)),
+} as const;
+
+export const syncApi = {
+  getStatus: () => call<SyncStatus>("get_sync_status"),
+  syncNow: () => call<SyncOutcome>("sync_now"),
+  configureFolder: (path: string | null) =>
+    call<SyncStatus>("configure_sync_folder", { path }),
+  githubAuthStart: (clientIdOverride?: string | null) =>
+    call<DeviceFlowStart>("github_auth_start", {
+      clientIdOverride: clientIdOverride ?? null,
+    }),
+  githubAuthPoll: (deviceCode: string, clientIdOverride?: string | null) =>
+    call<GitHubAuthPollResult>("github_auth_poll", {
+      deviceCode,
+      clientIdOverride: clientIdOverride ?? null,
+    }),
+  githubAuthLogout: () => call<SyncStatus>("github_auth_logout"),
+  exportBackup: (path: string) =>
+    call<PortableExportSummary>("export_portable_backup", { path }),
+  importBackup: (path: string, mode: ImportMode) =>
+    call<ImportOutcome>("import_portable_backup", { path, mode }),
 } as const;
 
 export const dialogs = {
@@ -183,6 +227,34 @@ export const dialogs = {
   },
   pickDirectory: async (title: string): Promise<string | null> => {
     const result = await open({ multiple: false, directory: true, title });
+    return typeof result === "string" ? result : null;
+  },
+  saveBackup: async (): Promise<string | null> => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const result = await save({
+      title: translate("dialog.exportBackupTitle"),
+      defaultPath: `kotozumi-backup-${stamp}.kotozumi.json`,
+      filters: [
+        {
+          name: translate("dialog.filterBackup"),
+          extensions: ["json"],
+        },
+      ],
+    });
+    return typeof result === "string" ? result : null;
+  },
+  pickBackup: async (): Promise<string | null> => {
+    const result = await open({
+      multiple: false,
+      directory: false,
+      title: translate("dialog.importBackupTitle"),
+      filters: [
+        {
+          name: translate("dialog.filterBackup"),
+          extensions: ["json"],
+        },
+      ],
+    });
     return typeof result === "string" ? result : null;
   },
 } as const;

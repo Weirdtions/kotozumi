@@ -90,7 +90,7 @@ pub async fn dictionary_status(state: State<'_, AppState>) -> AppResult<Value> {
             .fetch_one(pool)
             .await?;
     let counts: Vec<(String, i64)> =
-        sqlx::query_as("SELECT state,count(*) FROM known_words GROUP BY state")
+        sqlx::query_as("SELECT state,count(*) FROM known_words WHERE deleted_at IS NULL GROUP BY state")
             .fetch_all(pool)
             .await?;
     Ok(

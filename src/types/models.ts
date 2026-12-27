@@ -4,13 +4,17 @@ export type IsoDateTime = string;
 
 export interface Vn {
   id: number;
+  vnUuid: string | null;
   title: string;
   originalTitle: string | null;
+  readingStatus: string;
   exePath: string;
   launchArgs: string | null;
   winePrefix: string | null;
   wineBinary: string | null;
   coverLocalPath: string | null;
+  coverRemoteUrl: string | null;
+  notes: string | null;
   jitenDeckId: number | null;
   vndbId: string | null;
   totalCharsJiten: number | null;
@@ -20,16 +24,21 @@ export interface Vn {
   lastJitenSyncAt: IsoDateTime | null;
   lastPlayedAt: IsoDateTime | null;
   createdAt: IsoDateTime;
+  updatedAt: IsoDateTime | null;
+  deletedAt: IsoDateTime | null;
   totalActiveSeconds: number;
 }
 
 export interface VnInput {
   title: string;
   originalTitle?: string | null;
+  readingStatus?: string | null;
   exePath: string;
   launchArgs?: string | null;
   winePrefix?: string | null;
   wineBinary?: string | null;
+  coverRemoteUrl?: string | null;
+  notes?: string | null;
   jitenDeckId?: number | null;
   vndbId?: string | null;
 }
@@ -120,6 +129,18 @@ export interface AppSettings {
   readerLineHeight: number;
   readerFontFamily: string;
   readerAlwaysOnTop: boolean;
+
+  // v1.1.0: Onboarding, reading goals & multi-device sync
+  onboardingCompleted: boolean;
+  onboardingVersion: number;
+  dailyCharGoal: number | null;
+  syncMode: "local" | "folder" | "github" | string;
+  syncFolderPath: string | null;
+  syncAutoEnabled: boolean;
+  syncLastAt: string | null;
+  syncGithubUser: string | null;
+  syncGithubGistId: string | null;
+  syncGithubClientId: string | null;
 }
 
 export interface RunnerOption {
@@ -137,7 +158,7 @@ export interface PlatformInfo {
 
 export interface AppInfo {
   version: string;
-  paths: { dataDir: string; dbPath: string; coversDir: string };
+  paths: { dataDir: string; dbPath: string; coversDir: string; backupsDir: string };
 }
 
 export interface JitenKeyStatus {
@@ -206,6 +227,7 @@ export interface VnProgress {
   title: string;
   originalTitle: string | null;
   coverLocalPath: string | null;
+  coverRemoteUrl: string | null;
   lastJitenSyncAt: IsoDateTime | null;
   charsRead: number;
   activeSeconds: number;
@@ -349,4 +371,86 @@ export interface CapturableWindow {
   id: string;
   pid: number;
   title: string;
+}
+
+// ---- v1.1.0: Onboarding, WebSocket Probe & Multi-Device Sync ----------------
+
+export interface TexthookProbeResult {
+  status: "connected" | "refused" | "timeout" | "invalidUrl" | "error";
+  url: string;
+  detail: string | null;
+}
+
+export interface OpenOnboardingEvent {
+  step: number;
+}
+
+export interface SyncStatus {
+  mode: "local" | "folder" | "github" | string;
+  deviceId: string;
+  lastSyncAt: IsoDateTime | null;
+  autoEnabled: boolean;
+  folderPath: string | null;
+  githubUser: string | null;
+  githubConnected: boolean;
+  githubClientIdConfigured: boolean;
+  hasCompileTimeClientId: boolean;
+  customGithubClientId: string | null;
+  backupsDir: string;
+}
+
+export interface MergeStats {
+  vnsTotal: number;
+  vnsAddedFromRemote: number;
+  vnsUpdatedFromRemote: number;
+  sessionsTotal: number;
+  sessionsAddedFromRemote: number;
+  knownWordsTotal: number;
+  knownWordsChangedFromRemote: number;
+  preferencesFromRemote: boolean;
+}
+
+export interface SyncOutcome {
+  provider: string;
+  syncedAt: IsoDateTime;
+  revision: number;
+  pushed: boolean;
+  stats: MergeStats;
+}
+
+export type ImportMode = "merge" | "replace";
+
+export interface SnapshotApplyStats {
+  vnsApplied: number;
+  sessionsApplied: number;
+  knownWordsApplied: number;
+}
+
+export interface ImportOutcome {
+  mode: ImportMode;
+  backupPath: string;
+  applied: SnapshotApplyStats;
+  mergeStats: MergeStats | null;
+}
+
+export interface PortableExportSummary {
+  path: string;
+  vnCount: number;
+  sessionCount: number;
+  knownWordCount: number;
+  schemaVersion: number;
+}
+
+export interface DeviceFlowStart {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  expiresIn: number;
+  interval: number;
+}
+
+export interface GitHubAuthPollResult {
+  status: "pending" | "slowDown" | "authorized" | "expired" | "denied";
+  username: string | null;
+  interval: number | null;
 }

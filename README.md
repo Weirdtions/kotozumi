@@ -20,6 +20,8 @@
 | **Offline Dictionary (< 5 ms)** | Yomitan ZIP dictionary importer (Jitendex/JMdict), one-click Jiten frequency downloads (Global + VN), pure-Rust Japanese deinflector, and an interactive `Shift + Hover` lookup popup. |
 | **Known Vocabulary** | Syncs `known_words` from AnkiConnect and Jiten, plus one-click manual overrides straight from the reader popup. |
 | **One-Click Anki Mining** | Create Anki notes with `M` or a single click, 7-field flexible mapping, VN window screenshots (Hyprland `hyprctl` + `grim` / Win32 `PrintWindow`), and process audio slicing from an in-memory ring buffer (PipeWire / WASAPI → Opus with pure-Rust WAV fallback). |
+| **Interactive Onboarding & Help** | 5-step first-run setup guide with visual workflow diagram, OS-specific Linux (Wine/Proton) and Windows texthooker instructions, WebSocket presets with live connection testing, and an interactive `Shift + Hover` Japanese practice sentence. |
+| **Multi-Device Sync & Backups** | Local-first deterministic merge engine across **GitHub OAuth Device Flow + Private Gist** and **Synced Folders** (Syncthing/Drive/OneDrive/Nextcloud), automatic pre-migration SQLite backups, and portable `.kotozumi.json` export/import. See [docs/SYNC_SETUP.md](docs/SYNC_SETUP.md). |
 
 ---
 
@@ -65,17 +67,17 @@ sudo apt update && sudo apt install kotozumi
 winget install Weirdtions.Kotozumi
 ```
 
-**Direct installers:** download `Kotozumi_1.0.0_x64-setup.exe` (NSIS per-user installer) or `Kotozumi_1.0.0_x64_en-US.msi` from [GitHub Releases](https://github.com/Weirdtions/kotozumi/releases).
+**Direct installers:** download `Kotozumi_1.1.0_x64-setup.exe` (NSIS per-user installer) or `Kotozumi_1.1.0_x64_en-US.msi` from [GitHub Releases](https://github.com/Weirdtions/kotozumi/releases).
 
 ---
 
 ### Portable Linux (AppImage)
 
-Download `Kotozumi_1.0.0_amd64.AppImage` from [GitHub Releases](https://github.com/Weirdtions/kotozumi/releases) and run it directly:
+Download `Kotozumi_1.1.0_amd64.AppImage` from [GitHub Releases](https://github.com/Weirdtions/kotozumi/releases) and run it directly:
 
 ```bash
-chmod +x Kotozumi_1.0.0_amd64.AppImage
-./Kotozumi_1.0.0_amd64.AppImage
+chmod +x Kotozumi_1.1.0_amd64.AppImage
+./Kotozumi_1.1.0_amd64.AppImage
 ```
 
 > **Note for local AppImage builds on Arch / CachyOS:** `linuxdeploy` may fail while running `strip` against recent Arch binaries. When building an AppImage locally on Arch, run:
@@ -142,6 +144,8 @@ pnpm tsc --noEmit && pnpm build
 # Offline dictionary import & lookup latency benchmark
 (cd src-tauri && cargo run --release --example dictionary_bench -- /path/to/jitendex.zip)
 ```
+
+For multi-device sync configuration (GitHub Device Flow `KOTOZUMI_GITHUB_CLIENT_ID`, local sync folders, and portable `.kotozumi.json` backups), see [docs/SYNC_SETUP.md](docs/SYNC_SETUP.md).
 
 For maintainer release procedures and distribution channel setup (GitHub Releases, APT, AUR, and Winget), see [docs/RELEASING.md](docs/RELEASING.md).
 

@@ -7,6 +7,7 @@
 //! * `texthook`     — WebSocket client (LunaTranslator/Textractor), cleaner & deduplication
 //! * `telemetry`    — AFK-aware reading timer, live CPM/CPH and session binding
 //! * `platform`     — `PlatformRuntime` (Wine/Proton on Linux, native on Windows)
+//! * `sync`         — deterministic multi-device sync (GitHub Gist + Folder) & portable backups
 //! * `commands`     — thin Tauri command handlers per domain
 
 pub mod audio;
@@ -19,6 +20,7 @@ pub mod integrations;
 pub mod mining;
 pub mod platform;
 pub mod state;
+pub mod sync;
 pub mod telemetry;
 pub mod texthook;
 
@@ -86,6 +88,7 @@ pub fn run() {
 
             app.manage(state);
             tauri::async_runtime::spawn(audio::supervise(app.handle().clone()));
+            commands::sync::trigger_auto_sync_background(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -93,6 +96,7 @@ pub fn run() {
             commands::library::get_vn,
             commands::library::create_vn,
             commands::library::update_vn,
+            commands::library::link_vn_executable,
             commands::library::delete_vn,
             commands::library::list_sessions,
             commands::library::suggest_title,
@@ -103,6 +107,8 @@ pub fn run() {
             commands::launcher::get_running_vns,
             commands::reader::open_reader_window,
             commands::reader::set_reader_always_on_top,
+            commands::reader::test_texthook_connection,
+            commands::reader::open_onboarding_guide,
             commands::reader::texthook_connect,
             commands::reader::texthook_disconnect,
             commands::reader::texthook_status,
@@ -111,6 +117,14 @@ pub fn run() {
             commands::reader::list_recent_lines,
             commands::reader::delete_text_line,
             commands::stats::get_stats_overview,
+            commands::sync::get_sync_status,
+            commands::sync::sync_now,
+            commands::sync::configure_sync_folder,
+            commands::sync::github_auth_start,
+            commands::sync::github_auth_poll,
+            commands::sync::github_auth_logout,
+            commands::sync::export_portable_backup,
+            commands::sync::import_portable_backup,
             commands::mining::mining_settings,
             commands::mining::save_mining_settings,
             commands::mining::list_capturable_windows,

@@ -19,10 +19,15 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
+
   html,
   body,
   #root {
     height: 100%;
+    color-scheme: dark;
   }
 
   body {
@@ -41,6 +46,14 @@
   code,
   pre {
     user-select: text;
+  }
+
+  select,
+  option,
+  optgroup {
+    background-color: var(--color-ink-850);
+    color: var(--color-washi-100);
+    color-scheme: dark;
   }
 }
 

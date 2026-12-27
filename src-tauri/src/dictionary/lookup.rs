@@ -33,8 +33,8 @@ const QUERY:&str="SELECT i.term,e.*,f.global_rank,f.vn_rank,
  FROM json_each(?) p CROSS JOIN dict_lookup_index i ON i.term=p.value
  JOIN dict_entries e ON e.id=i.entry_id
  LEFT JOIN jiten_frequencies f ON f.word=e.expression AND f.reading=coalesce(e.reading_key,nullif(e.reading,''),e.expression)
- LEFT JOIN known_words k ON k.lemma=e.expression AND k.reading=coalesce(e.reading_key,e.reading)
- LEFT JOIN known_words w ON w.lemma=e.expression AND w.reading=''";
+ LEFT JOIN known_words k ON k.lemma=e.expression AND k.reading=coalesce(e.reading_key,e.reading) AND k.deleted_at IS NULL
+ LEFT JOIN known_words w ON w.lemma=e.expression AND w.reading='' AND w.deleted_at IS NULL";
 
 pub async fn lookup(
     pool: &SqlitePool,

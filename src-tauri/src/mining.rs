@@ -257,12 +257,15 @@ pub async fn submit(
     } else {
         &reading
     };
+    let now = Utc::now().to_rfc3339();
     let known_state=match tokio::time::timeout(std::time::Duration::from_secs(3),sqlx::query_scalar::<_,String>(
-        "INSERT INTO known_words(lemma,reading,state,source,updated_at) VALUES(?,?,'young','anki',CURRENT_TIMESTAMP)
+        "INSERT INTO known_words(lemma,reading,state,source,updated_at,deleted_at) VALUES(?,?,'young','anki',?,NULL)
          ON CONFLICT(lemma,reading) DO UPDATE SET
-         state=CASE WHEN state='new' THEN 'young' ELSE state END,
-         source=CASE WHEN state IN ('new','young') THEN 'anki' ELSE source END,updated_at=CURRENT_TIMESTAMP RETURNING state")
-        .bind(&e.expression).bind(key).fetch_one(pool)).await{
+         state=CASE WHEN state='new' OR deleted_at IS NOT NULL THEN 'young' ELSE state END,
+         source=CASE WHEN state IN ('new','young') OR deleted_at IS NOT NULL THEN 'anki' ELSE source END,
+         updated_at=excluded.updated_at,
+         deleted_at=NULL RETURNING state")
+        .bind(&e.expression).bind(key).bind(&now).fetch_one(pool)).await{
         Ok(Ok(state))=>state,
         _=>{media.warnings.push("Nota creada. Sincroniza Anki para actualizar el vocabulario local.".into());"young".into()}
     };

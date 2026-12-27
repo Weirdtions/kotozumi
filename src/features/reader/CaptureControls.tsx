@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AudioLines, RefreshCw, Scan } from "lucide-react";
 
+import { DarkSelect } from "../../components/DarkSelect";
 import { useI18n } from "../../i18n";
 import { mining, toAppError } from "../../lib/tauri";
 import type { CapturableWindow, RecordingStatus } from "../../types/models";
@@ -48,30 +49,31 @@ export function CaptureControls() {
         {label}
         {isSystemMonitor ? t("capture.systemSuffix") : ""}
       </button>
-      <Scan size={14} />
-      <select
-        className="min-w-0 flex-1 truncate rounded-lg bg-ink-850 px-1 py-1"
-        aria-label={t("capture.windowAria")}
+      <Scan size={14} className="shrink-0" />
+      <DarkSelect
+        size="xs"
+        className="flex-1"
+        ariaLabel={t("capture.windowAria")}
         value={status?.pinned ?? ""}
-        onFocus={() => void refresh()}
-        onChange={(e) =>
+        onOpen={() => void refresh()}
+        onChange={(nextVal) =>
           void mining
-            .pin(e.target.value || null)
+            .pin(nextVal || null)
             .then(() => mining.status())
             .then(setStatus)
             .catch(fail)
         }
-      >
-        <option value="">{t("capture.autoWindow")}</option>
-        {status?.pinned && !windows.some((w) => w.id === status.pinned) && (
-          <option value={status.pinned}>{t("capture.pinnedWindow")}</option>
-        )}
-        {windows.map((w) => (
-          <option key={w.id} value={w.id}>
-            {w.title} · {w.pid}
-          </option>
-        ))}
-      </select>
+        options={[
+          { value: "", label: t("capture.autoWindow"), muted: true },
+          ...(status?.pinned && !windows.some((w) => w.id === status.pinned)
+            ? [{ value: status.pinned, label: t("capture.pinnedWindow") }]
+            : []),
+          ...windows.map((w) => ({
+            value: w.id,
+            label: `${w.title} · ${w.pid}`,
+          })),
+        ]}
+      />
       <button
         type="button"
         title={t("capture.refreshWindows")}

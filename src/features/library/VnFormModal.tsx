@@ -168,7 +168,8 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (!exePath.trim()) {
+    const allowEmptyExe = Boolean(editingVn && !editingVn.exePath.trim());
+    if (!allowEmptyExe && !exePath.trim()) {
       setFormError(t("vnModal.errorMissingExe"));
       return;
     }

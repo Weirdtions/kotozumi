@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  BookOpenCheck,
   Check,
   CheckCircle2,
   Copy,
@@ -9,6 +10,7 @@ import {
   KeyRound,
   Loader2,
   PanelRightOpen,
+  PlugZap,
   Radio,
   RefreshCw,
   ShieldCheck,
@@ -18,11 +20,18 @@ import {
 } from "lucide-react";
 
 import { SUPPORTED_LANGUAGES, useI18n, type Language } from "../../i18n";
-import { dialogs, toAppError } from "../../lib/tauri";
+import { api, dialogs, toAppError } from "../../lib/tauri";
+import { detectWsPreset, WS_PRESETS } from "../../lib/wsPresets";
 import { useLibraryStore } from "../../store/useLibraryStore";
+import type { TexthookProbeResult } from "../../types/models";
 import { DictionarySettings } from "./DictionarySettings";
+import { SyncSettings } from "./SyncSettings";
 
-export function SettingsView() {
+interface SettingsViewProps {
+  onOpenOnboarding: () => void;
+}
+
+export function SettingsView({ onOpenOnboarding }: SettingsViewProps) {
   const { language, setLanguage, t } = useI18n();
   const platform = useLibraryStore((s) => s.platform);
   const appInfo = useLibraryStore((s) => s.appInfo);
@@ -52,6 +61,8 @@ export function SettingsView() {
   const [autoOpenReader, setAutoOpenReader] = useState(settings.autoOpenReader);
   const [savingReader, setSavingReader] = useState(false);
   const [readerError, setReaderError] = useState<string | null>(null);
+  const [wsProbeBusy, setWsProbeBusy] = useState(false);
+  const [wsProbeResult, setWsProbeResult] = useState<TexthookProbeResult | null>(null);
 
   // Launcher preferences form
   const [defaultWineBinary, setDefaultWineBinary] = useState(settings.defaultWineBinary ?? "");
@@ -204,16 +215,38 @@ export function SettingsView() {
       ? Math.round((libraryRefresh.current / libraryRefresh.total) * 100)
       : 0;
 
+  const handleProbeWs = async () => {
+    setWsProbeBusy(true);
+    setWsProbeResult(null);
+    try {
+      const res = await api.testTexthookConnection(texthookWsUrl.trim());
+      setWsProbeResult(res);
+    } finally {
+      setWsProbeBusy(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <header className="shrink-0 border-b border-white/[0.06] bg-ink-900/70 px-6 py-4 backdrop-blur-md">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-lg font-semibold tracking-tight text-washi-100">
-            {t("settings.title")}
-          </h1>
-          {language !== "ja" && <span className="text-xs text-washi-500">設定</span>}
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-ink-900/70 px-6 py-4 backdrop-blur-md">
+        <div>
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-lg font-semibold tracking-tight text-washi-100">
+              {t("settings.title")}
+            </h1>
+            {language !== "ja" && <span className="text-xs text-washi-500">設定</span>}
+          </div>
+          <p className="mt-0.5 text-xs text-washi-500">{t("settings.subtitle")}</p>
         </div>
-        <p className="mt-0.5 text-xs text-washi-500">{t("settings.subtitle")}</p>
+
+        <button
+          type="button"
+          onClick={onOpenOnboarding}
+          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-accent/35 bg-amber-accent/12 px-3.5 py-2 text-xs font-semibold text-amber-soft transition-colors hover:border-amber-accent/60 hover:bg-amber-accent/20"
+        >
+          <BookOpenCheck className="h-3.5 w-3.5" />
+          <span>{t("settings.openGuide")}</span>
+        </button>
       </header>
 
       <main className="flex-1 overflow-y-auto px-6 py-6">
@@ -256,7 +289,10 @@ export function SettingsView() {
             </div>
           </section>
 
-          {/* 1. Jiten API Key & Sync */}
+          {/* 1. Account, Sync & Portable Backups (v1.1.0) */}
+          <SyncSettings />
+
+          {/* 2. Jiten API Key & Sync */}
           <section className="rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
@@ -447,16 +483,75 @@ export function SettingsView() {
                 <label className="block text-xs font-medium text-washi-300">
                   {t("settings.reader.wsUrl")}
                 </label>
-                <input
-                  type="text"
-                  value={texthookWsUrl}
-                  onChange={(e) => {
-                    setTexthookWsUrl(e.target.value);
-                    setReaderError(null);
-                  }}
-                  placeholder="ws://127.0.0.1:2333"
-                  className="w-full rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 placeholder-washi-500 outline-none focus:border-amber-accent/60"
-                />
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={texthookWsUrl}
+                    onChange={(e) => {
+                      setTexthookWsUrl(e.target.value);
+                      setReaderError(null);
+                      setWsProbeResult(null);
+                    }}
+                    placeholder="ws://127.0.0.1:2333/api/ws/text/origin"
+                    className="min-w-[220px] flex-1 rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 placeholder-washi-500 outline-none focus:border-amber-accent/60"
+                  />
+                  <button
+                    type="button"
+                    disabled={wsProbeBusy}
+                    onClick={() => void handleProbeWs()}
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/12 bg-ink-900 px-3 py-2 text-xs font-medium text-washi-200 transition-colors hover:border-amber-accent/50 hover:text-washi-100 disabled:opacity-50"
+                  >
+                    {wsProbeBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-soft" />
+                    ) : (
+                      <PlugZap className="h-3.5 w-3.5 text-amber-soft" />
+                    )}
+                    <span>{wsProbeBusy ? t("wsProbe.testing") : t("wsProbe.testNow")}</span>
+                  </button>
+                </div>
+
+                {/* Quick WebSocket presets */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[11px] text-washi-500">
+                    {t("settings.reader.presetsLabel")}:
+                  </span>
+                  {WS_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setTexthookWsUrl(preset.url);
+                        setReaderError(null);
+                        setWsProbeResult(null);
+                      }}
+                      className={`rounded-lg border px-2 py-0.5 text-[11px] transition-colors ${
+                        detectWsPreset(texthookWsUrl) === preset.id
+                          ? "border-amber-accent/55 bg-amber-accent/15 text-amber-soft"
+                          : "border-white/10 bg-ink-900 text-washi-300 hover:border-white/20"
+                      }`}
+                    >
+                      {t(preset.labelKey)}
+                    </button>
+                  ))}
+                </div>
+
+                {wsProbeResult && (
+                  <p
+                    className={`mt-1.5 text-xs ${
+                      wsProbeResult.status === "connected" ? "text-emerald-300" : "text-amber-200/90"
+                    }`}
+                  >
+                    {wsProbeResult.status === "connected" &&
+                      t("wsProbe.connected", { url: wsProbeResult.url })}
+                    {wsProbeResult.status === "refused" &&
+                      t("wsProbe.refused", { url: wsProbeResult.url })}
+                    {wsProbeResult.status === "timeout" &&
+                      t("wsProbe.timeout", { url: wsProbeResult.url })}
+                    {wsProbeResult.status === "invalidUrl" && t("wsProbe.invalidUrl")}
+                    {wsProbeResult.status === "error" &&
+                      t("wsProbe.error", { url: wsProbeResult.url })}
+                  </p>
+                )}
                 <p className="text-[11px] text-washi-500">{t("settings.reader.wsUrlHint")}</p>
               </div>
 
@@ -667,6 +762,7 @@ export function SettingsView() {
                 {[
                   { label: t("settings.storage.dbLabel"), path: appInfo.paths.dbPath },
                   { label: t("settings.storage.coversLabel"), path: appInfo.paths.coversDir },
+                  { label: t("settings.storage.backupsLabel"), path: appInfo.paths.backupsDir },
                 ].map((row) => (
                   <div
                     key={row.label}

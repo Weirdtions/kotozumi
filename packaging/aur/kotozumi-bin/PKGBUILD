@@ -1,5 +1,5 @@
 pkgname=kotozumi-bin
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='Japanese visual novel library, reading tracker and Anki integration (binary)'
 arch=('x86_64')

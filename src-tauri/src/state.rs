@@ -21,6 +21,7 @@ pub struct AppPaths {
     pub data_dir: PathBuf,
     pub db_path: PathBuf,
     pub covers_dir: PathBuf,
+    pub backups_dir: PathBuf,
 }
 
 impl AppPaths {
@@ -28,6 +29,7 @@ impl AppPaths {
         Self {
             db_path: data_dir.join("kotozumi.db"),
             covers_dir: data_dir.join("covers"),
+            backups_dir: data_dir.join("backups"),
             data_dir,
         }
     }
@@ -91,19 +93,24 @@ pub struct AppState {
     pub texthook: TexthookManager,
     pub telemetry: TelemetryCoordinator,
     pub paths: AppPaths,
+    /// Stable per-device UUID persisted in SQLite for cross-device session attribution.
+    pub device_id: String,
     /// Serialises launches so double-clicks can't start a VN twice.
     pub launch_lock: tokio::sync::Mutex<()>,
     /// Serialises dictionary and frequency imports.
     pub import_lock: tokio::sync::Mutex<()>,
     /// Prevents overlapping library-wide Jiten refreshes.
     pub refresh_lock: tokio::sync::Mutex<()>,
+    /// Prevents overlapping sync or portable backup import operations.
+    pub sync_lock: tokio::sync::Mutex<()>,
 }
 
 impl AppState {
     pub async fn initialize(data_dir: PathBuf) -> AppResult<Self> {
         let paths = AppPaths::new(data_dir);
         tokio::fs::create_dir_all(&paths.covers_dir).await?;
-        let pool = db::connect(&paths.db_path).await?;
+        tokio::fs::create_dir_all(&paths.backups_dir).await?;
+        let pool = db::connect_with_backups(&paths.db_path, &paths.backups_dir).await?;
         let repo = Repository::new(pool);
 
         let closed = repo.close_dangling_sessions().await?;
@@ -114,6 +121,7 @@ impl AppState {
             );
         }
 
+        let device_id = repo.ensure_sync_identities().await?;
         let settings = repo.get_settings().await?;
         let texthook = TexthookManager::new(settings.texthook_ws_url, settings.texthook_dedup_ms);
         let telemetry = TelemetryCoordinator::new(settings.afk_timeout_secs);
@@ -130,9 +138,11 @@ impl AppState {
             texthook,
             telemetry,
             paths,
+            device_id,
             launch_lock: tokio::sync::Mutex::new(()),
             import_lock: tokio::sync::Mutex::new(()),
             refresh_lock: tokio::sync::Mutex::new(()),
+            sync_lock: tokio::sync::Mutex::new(()),
         })
     }
 

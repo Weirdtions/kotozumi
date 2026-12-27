@@ -37,6 +37,16 @@ const DEFAULT_SETTINGS: AppSettings = {
   readerLineHeight: 1.7,
   readerFontFamily: "sans",
   readerAlwaysOnTop: false,
+  onboardingCompleted: true,
+  onboardingVersion: 0,
+  dailyCharGoal: null,
+  syncMode: "local",
+  syncFolderPath: null,
+  syncAutoEnabled: false,
+  syncLastAt: null,
+  syncGithubUser: null,
+  syncGithubGistId: null,
+  syncGithubClientId: null,
 };
 
 const DEFAULT_STATUS: TexthookStatusEvent = {
@@ -93,6 +103,7 @@ interface ReaderState {
   bindSession: (vnId: number | null) => Promise<void>;
   toggleConnection: () => Promise<void>;
   reconnect: () => Promise<void>;
+  connectWithUrl: (url: string) => Promise<void>;
   toggleAlwaysOnTop: () => Promise<void>;
   updateTypography: (
     patch: Partial<Pick<AppSettings, "readerFontSize" | "readerLineHeight" | "readerFontFamily">>,
@@ -238,6 +249,19 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     try {
       const next = await api.texthookConnect();
       set({ wsStatus: next });
+    } catch (err) {
+      set({ errorMessage: toAppError(err).message });
+    }
+  },
+
+  connectWithUrl: async (url) => {
+    set({ errorMessage: null });
+    try {
+      const next = await api.texthookConnect(url);
+      set((s) => ({
+        wsStatus: next,
+        settings: { ...s.settings, texthookWsUrl: next.url },
+      }));
     } catch (err) {
       set({ errorMessage: toAppError(err).message });
     }

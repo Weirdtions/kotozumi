@@ -9,6 +9,7 @@
     "core:window:allow-set-always-on-top",
     "core:window:allow-set-focus",
     "dialog:allow-open",
+    "dialog:allow-save",
     "fs:default",
     "fs:allow-appdata-read-recursive"
   ]

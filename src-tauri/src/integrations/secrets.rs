@@ -6,12 +6,13 @@ use tokio::sync::Mutex;
 
 pub const KEYRING_SERVICE: &str = "kotozumi";
 const JITEN_API_KEY_ACCOUNT: &str = "jiten_api_key";
+const GITHUB_SYNC_TOKEN_ACCOUNT: &str = "github_sync_token";
 
 #[derive(Debug, thiserror::Error)]
 pub enum SecretError {
-    #[error("No se pudo acceder al llavero del sistema: {0}")]
+    #[error("Could not access the system keyring: {0}")]
     Keyring(#[from] keyring::Error),
-    #[error("La operación del llavero se interrumpió")]
+    #[error("Keyring operation was interrupted")]
     Interrupted,
 }
 
@@ -21,6 +22,8 @@ pub enum SecretError {
 pub struct SecretStore {
     /// `None` = not loaded yet; `Some(None)` = loaded, no key stored.
     jiten_key: Mutex<Option<Option<String>>>,
+    /// `None` = not loaded yet; `Some(None)` = loaded, no token stored.
+    github_token: Mutex<Option<Option<String>>>,
 }
 
 impl SecretStore {
@@ -29,42 +32,76 @@ impl SecretStore {
     }
 
     pub async fn jiten_api_key(&self) -> Result<Option<String>, SecretError> {
-        let mut cache = self.jiten_key.lock().await;
-        if let Some(cached) = cache.as_ref() {
-            return Ok(cached.clone());
-        }
-        let loaded = blocking(|| match entry()?.get_password() {
-            Ok(key) => Ok(Some(key)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(e.into()),
-        })
-        .await?;
-        *cache = Some(loaded.clone());
-        Ok(loaded)
+        get_cached(&self.jiten_key, JITEN_API_KEY_ACCOUNT).await
     }
 
     pub async fn set_jiten_api_key(&self, key: String) -> Result<(), SecretError> {
-        let mut cache = self.jiten_key.lock().await;
-        let stored = key.clone();
-        blocking(move || entry()?.set_password(&stored).map_err(Into::into)).await?;
-        *cache = Some(Some(key));
-        Ok(())
+        set_cached(&self.jiten_key, JITEN_API_KEY_ACCOUNT, key).await
     }
 
     pub async fn delete_jiten_api_key(&self) -> Result<(), SecretError> {
-        let mut cache = self.jiten_key.lock().await;
-        blocking(|| match entry()?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(e.into()),
-        })
-        .await?;
-        *cache = Some(None);
-        Ok(())
+        delete_cached(&self.jiten_key, JITEN_API_KEY_ACCOUNT).await
+    }
+
+    pub async fn github_sync_token(&self) -> Result<Option<String>, SecretError> {
+        get_cached(&self.github_token, GITHUB_SYNC_TOKEN_ACCOUNT).await
+    }
+
+    pub async fn set_github_sync_token(&self, token: String) -> Result<(), SecretError> {
+        set_cached(&self.github_token, GITHUB_SYNC_TOKEN_ACCOUNT, token).await
+    }
+
+    pub async fn delete_github_sync_token(&self) -> Result<(), SecretError> {
+        delete_cached(&self.github_token, GITHUB_SYNC_TOKEN_ACCOUNT).await
     }
 }
 
-fn entry() -> Result<Entry, keyring::Error> {
-    Entry::new(KEYRING_SERVICE, JITEN_API_KEY_ACCOUNT)
+async fn get_cached(
+    cache: &Mutex<Option<Option<String>>>,
+    account: &'static str,
+) -> Result<Option<String>, SecretError> {
+    let mut guard = cache.lock().await;
+    if let Some(cached) = guard.as_ref() {
+        return Ok(cached.clone());
+    }
+    let loaded = blocking(move || match entry(account)?.get_password() {
+        Ok(val) => Ok(Some(val)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(e.into()),
+    })
+    .await?;
+    *guard = Some(loaded.clone());
+    Ok(loaded)
+}
+
+async fn set_cached(
+    cache: &Mutex<Option<Option<String>>>,
+    account: &'static str,
+    value: String,
+) -> Result<(), SecretError> {
+    let mut guard = cache.lock().await;
+    let stored = value.clone();
+    blocking(move || entry(account)?.set_password(&stored).map_err(Into::into)).await?;
+    *guard = Some(Some(value));
+    Ok(())
+}
+
+async fn delete_cached(
+    cache: &Mutex<Option<Option<String>>>,
+    account: &'static str,
+) -> Result<(), SecretError> {
+    let mut guard = cache.lock().await;
+    blocking(move || match entry(account)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(e.into()),
+    })
+    .await?;
+    *guard = Some(None);
+    Ok(())
+}
+
+fn entry(account: &str) -> Result<Entry, keyring::Error> {
+    Entry::new(KEYRING_SERVICE, account)
 }
 
 async fn blocking<T, F>(f: F) -> Result<T, SecretError>

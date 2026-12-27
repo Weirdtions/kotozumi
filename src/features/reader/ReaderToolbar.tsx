@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { History, Pin, Plug, PlugZap, RefreshCw, Type, Unplug } from "lucide-react";
 
+import { DarkSelect } from "../../components/DarkSelect";
 import { useI18n, type TranslationKey } from "../../i18n";
 import type { TexthookStatus } from "../../types/models";
 import { CaptureControls } from "./CaptureControls";
@@ -122,25 +123,17 @@ export function ReaderToolbar() {
           />
         </button>
 
-        {/* Active VN session selector */}
-        <select
-          aria-label={t("reader.sessionSelectAria")}
-          value={telemetry.vnId ?? ""}
-          onChange={(e) => {
-            const raw = e.target.value;
-            void bindSession(raw ? Number(raw) : null);
-          }}
-          className="min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-ink-850 px-2.5 py-1.5 text-xs text-washi-100 outline-none transition-colors hover:border-white/20 focus:border-amber-accent/60"
-        >
-          <option value="" className="bg-ink-900 text-washi-300">
-            {t("reader.unboundOption")}
-          </option>
-          {vns.map((vn) => (
-            <option key={vn.id} value={vn.id} className="bg-ink-900 text-washi-100">
-              {vn.title}
-            </option>
-          ))}
-        </select>
+        {/* Active VN session selector (custom dark select for WebKitGTK consistency) */}
+        <DarkSelect
+          ariaLabel={t("reader.sessionSelectAria")}
+          value={telemetry.vnId !== null ? String(telemetry.vnId) : ""}
+          onChange={(raw) => void bindSession(raw ? Number(raw) : null)}
+          className="flex-1"
+          options={[
+            { value: "", label: t("reader.unboundOption"), muted: true },
+            ...vns.map((vn) => ({ value: String(vn.id), label: vn.title })),
+          ]}
+        />
 
         {/* Load last 200 lines from SQLite */}
         <button

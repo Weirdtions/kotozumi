@@ -17,6 +17,7 @@ fn metadata_from_deck(deck: &JitenDeck, authenticated: bool) -> JitenMetadata {
         deck_id: deck.deck_id,
         original_title: deck.original_title.clone().filter(|t| !t.trim().is_empty()),
         vndb_id: preview.vndb_id,
+        cover_url: deck.cover_url().map(str::to_owned),
         total_chars: deck.character_count.filter(|c| *c > 0),
         difficulty: preview.difficulty,
         coverage: preview.coverage,

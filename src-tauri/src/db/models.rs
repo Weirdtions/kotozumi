@@ -11,19 +11,46 @@ pub const DEFAULT_AFK_TIMEOUT_SECS: u64 = 60;
 pub const DEFAULT_READER_FONT_SIZE: u16 = 20;
 pub const DEFAULT_READER_LINE_HEIGHT: f32 = 1.7;
 pub const DEFAULT_READER_FONT_FAMILY: &str = "sans";
+pub const CURRENT_ONBOARDING_VERSION: u32 = 1;
+pub const DEFAULT_READING_STATUS: &str = "reading";
+pub const DEFAULT_SYNC_MODE: &str = "local";
+
+/// Normalizes a VN reading status into one of the supported values.
+pub fn normalize_reading_status(raw: Option<&str>) -> String {
+    match raw.map(str::trim).unwrap_or_default().to_ascii_lowercase().as_str() {
+        "planned" => "planned".to_owned(),
+        "completed" => "completed".to_owned(),
+        "paused" => "paused".to_owned(),
+        "dropped" => "dropped".to_owned(),
+        _ => DEFAULT_READING_STATUS.to_owned(),
+    }
+}
+
+/// Normalizes a sync mode into `local`, `folder`, or `github`.
+pub fn normalize_sync_mode(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "folder" => "folder".to_owned(),
+        "github" => "github".to_owned(),
+        _ => DEFAULT_SYNC_MODE.to_owned(),
+    }
+}
 
 /// A visual novel in the library (row of `vns` plus aggregated play time).
 #[derive(Debug, Clone, PartialEq, Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Vn {
     pub id: i64,
+    pub vn_uuid: Option<String>,
     pub title: String,
     pub original_title: Option<String>,
+    pub reading_status: String,
     pub exe_path: String,
     pub launch_args: Option<String>,
     pub wine_prefix: Option<String>,
     pub wine_binary: Option<String>,
     pub cover_local_path: Option<String>,
+    pub cover_remote_url: Option<String>,
+    pub notes: Option<String>,
     pub jiten_deck_id: Option<i64>,
     pub vndb_id: Option<String>,
     pub total_chars_jiten: Option<i64>,
@@ -33,45 +60,63 @@ pub struct Vn {
     pub last_jiten_sync_at: Option<DateTime<Utc>>,
     pub last_played_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>,
+    pub deleted_at: Option<DateTime<Utc>>,
     /// Sum of `reading_sessions.active_seconds` (computed).
     pub total_active_seconds: i64,
 }
 
 /// User-editable fields when creating / updating a VN.
 #[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct VnInput {
     pub title: String,
     pub original_title: Option<String>,
+    pub reading_status: Option<String>,
     pub exe_path: String,
     pub launch_args: Option<String>,
     pub wine_prefix: Option<String>,
     pub wine_binary: Option<String>,
+    pub cover_remote_url: Option<String>,
+    pub notes: Option<String>,
     pub jiten_deck_id: Option<i64>,
     pub vndb_id: Option<String>,
 }
 
 impl VnInput {
-    /// Trims strings, turns blanks into `None` and validates required fields.
+    /// Trims strings, turns blanks into `None` and validates required fields (including executable path).
     pub fn normalized(self) -> Result<Self, String> {
+        self.normalize_inner(false)
+    }
+
+    /// Normalizes fields while allowing an empty `exe_path` (used when editing a synced VN
+    /// that has not been linked to a local executable on this device yet).
+    pub fn normalized_allow_unlinked(self) -> Result<Self, String> {
+        self.normalize_inner(true)
+    }
+
+    fn normalize_inner(self, allow_empty_exe: bool) -> Result<Self, String> {
         fn opt(v: Option<String>) -> Option<String> {
             v.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
         }
         let title = self.title.trim().to_owned();
         let exe_path = self.exe_path.trim().to_owned();
         if title.is_empty() {
-            return Err("El título es obligatorio".into());
+            return Err("Title is required".into());
         }
-        if exe_path.is_empty() {
-            return Err("La ruta del ejecutable es obligatoria".into());
+        if !allow_empty_exe && exe_path.is_empty() {
+            return Err("Executable path is required".into());
         }
         Ok(Self {
             title,
             exe_path,
             original_title: opt(self.original_title),
+            reading_status: Some(normalize_reading_status(self.reading_status.as_deref())),
             launch_args: opt(self.launch_args),
             wine_prefix: opt(self.wine_prefix),
             wine_binary: opt(self.wine_binary),
+            cover_remote_url: opt(self.cover_remote_url),
+            notes: opt(self.notes),
             jiten_deck_id: self.jiten_deck_id,
             vndb_id: opt(self.vndb_id),
         })
@@ -84,6 +129,7 @@ pub struct JitenMetadata {
     pub deck_id: i64,
     pub original_title: Option<String>,
     pub vndb_id: Option<String>,
+    pub cover_url: Option<String>,
     pub total_chars: Option<i64>,
     pub difficulty: Option<f64>,
     pub coverage: Option<f64>,
@@ -130,6 +176,8 @@ pub struct VnFilter {
 pub struct ReadingSession {
     pub id: i64,
     pub vn_id: i64,
+    pub session_uuid: Option<String>,
+    pub device_id: Option<String>,
     pub started_at: DateTime<Utc>,
     pub ended_at: Option<DateTime<Utc>>,
     pub active_seconds: i64,
@@ -182,6 +230,7 @@ pub struct VnProgress {
     pub title: String,
     pub original_title: Option<String>,
     pub cover_local_path: Option<String>,
+    pub cover_remote_url: Option<String>,
     pub last_jiten_sync_at: Option<DateTime<Utc>>,
     pub chars_read: i64,
     pub active_seconds: i64,
@@ -228,6 +277,20 @@ pub struct AppSettings {
     pub reader_line_height: f32,
     pub reader_font_family: String,
     pub reader_always_on_top: bool,
+
+    // v1.1.0: Onboarding & reading goals
+    pub onboarding_completed: bool,
+    pub onboarding_version: u32,
+    pub daily_char_goal: Option<i64>,
+
+    // v1.1.0: Multi-device sync settings (tokens stay strictly in the OS keyring)
+    pub sync_mode: String,
+    pub sync_folder_path: Option<String>,
+    pub sync_auto_enabled: bool,
+    pub sync_last_at: Option<String>,
+    pub sync_github_user: Option<String>,
+    pub sync_github_gist_id: Option<String>,
+    pub sync_github_client_id: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -245,6 +308,16 @@ impl Default for AppSettings {
             reader_line_height: DEFAULT_READER_LINE_HEIGHT,
             reader_font_family: DEFAULT_READER_FONT_FAMILY.to_owned(),
             reader_always_on_top: false,
+            onboarding_completed: false,
+            onboarding_version: 0,
+            daily_char_goal: None,
+            sync_mode: DEFAULT_SYNC_MODE.to_owned(),
+            sync_folder_path: None,
+            sync_auto_enabled: false,
+            sync_last_at: None,
+            sync_github_user: None,
+            sync_github_gist_id: None,
+            sync_github_client_id: None,
         }
     }
 }
@@ -263,4 +336,19 @@ impl AppSettings {
     pub const KEY_READER_LINE_HEIGHT: &'static str = "reader.line_height";
     pub const KEY_READER_FONT_FAMILY: &'static str = "reader.font_family";
     pub const KEY_READER_ALWAYS_ON_TOP: &'static str = "reader.always_on_top";
+
+    pub const KEY_ONBOARDING_COMPLETED: &'static str = "onboarding.completed";
+    pub const KEY_ONBOARDING_VERSION: &'static str = "onboarding.version";
+    pub const KEY_DAILY_CHAR_GOAL: &'static str = "goals.daily_char_goal";
+
+    pub const KEY_SYNC_MODE: &'static str = "sync.mode";
+    pub const KEY_SYNC_FOLDER_PATH: &'static str = "sync.folder_path";
+    pub const KEY_SYNC_AUTO_ENABLED: &'static str = "sync.auto_enabled";
+    pub const KEY_SYNC_LAST_AT: &'static str = "sync.last_at";
+    pub const KEY_SYNC_GITHUB_USER: &'static str = "sync.github_user";
+    pub const KEY_SYNC_GITHUB_GIST_ID: &'static str = "sync.github_gist_id";
+    pub const KEY_SYNC_GITHUB_CLIENT_ID: &'static str = "sync.github_client_id";
+    pub const KEY_SYNC_DEVICE_ID: &'static str = "sync.device_id";
+    pub const KEY_SYNC_REVISION: &'static str = "sync.revision";
+    pub const KEY_PREFERENCES_UPDATED_AT: &'static str = "sync.preferences_updated_at";
 }

@@ -53,8 +53,14 @@ pub async fn create_vn(state: State<'_, AppState>, input: VnInput) -> AppResult<
 
 #[tauri::command]
 pub async fn update_vn(state: State<'_, AppState>, id: i64, input: VnInput) -> AppResult<SaveVnResult> {
-    let input = input.normalized().map_err(AppError::Validation)?;
     let before = state.repo.require_vn(id).await?;
+    let allow_unlinked = before.exe_path.trim().is_empty();
+    let input = if allow_unlinked {
+        input.normalized_allow_unlinked()
+    } else {
+        input.normalized()
+    }
+    .map_err(AppError::Validation)?;
     let vn = state.repo.update_vn(id, &input).await?;
 
     let deck_changed = before.jiten_deck_id != vn.jiten_deck_id;
@@ -68,6 +74,15 @@ pub async fn update_vn(state: State<'_, AppState>, id: i64, input: VnInput) -> A
     };
     let needs_sync = vn.jiten_deck_id.is_some() && (deck_changed || vn.last_jiten_sync_at.is_none());
     save_with_sync(&state, vn, needs_sync).await
+}
+
+#[tauri::command]
+pub async fn link_vn_executable(
+    state: State<'_, AppState>,
+    id: i64,
+    exe_path: String,
+) -> AppResult<Vn> {
+    state.repo.link_vn_executable(id, &exe_path).await
 }
 
 #[tauri::command]

@@ -45,6 +45,11 @@ pub async fn launch_vn(app: AppHandle, state: State<'_, AppState>, id: i64) -> A
     }
 
     let vn = state.repo.require_vn(id).await?;
+    if vn.exe_path.trim().is_empty() {
+        return Err(AppError::Validation(
+            "Link a local executable for this visual novel before launching it.".into(),
+        ));
+    }
     let settings = state.repo.get_settings().await?;
     let spec = resolve_launch_spec(&vn, &settings)?;
     let mut child = state.platform.spawn(&spec)?;
@@ -129,6 +134,7 @@ pub async fn launch_vn(app: AppHandle, state: State<'_, AppState>, id: i64) -> A
                         exit_code,
                     },
                 );
+                crate::commands::sync::trigger_auto_sync_background(handle.clone());
             }
             Err(err) => tracing::error!(vn_id = id, %err, "could not close reading session"),
         }
@@ -149,13 +155,17 @@ mod tests {
     fn vn() -> Vn {
         Vn {
             id: 1,
+            vn_uuid: Some("vn-uuid-1".into()),
             title: "T".into(),
             original_title: None,
+            reading_status: "reading".into(),
             exe_path: "/g/game.exe".into(),
             launch_args: Some("-w \"a b\"".into()),
             wine_prefix: None,
             wine_binary: Some("umu-run".into()),
             cover_local_path: None,
+            cover_remote_url: None,
+            notes: None,
             jiten_deck_id: None,
             vndb_id: None,
             total_chars_jiten: None,
@@ -165,6 +175,8 @@ mod tests {
             last_jiten_sync_at: None,
             last_played_at: None,
             created_at: Utc::now(),
+            updated_at: Some(Utc::now()),
+            deleted_at: None,
             total_active_seconds: 0,
         }
     }

@@ -450,7 +450,205 @@ export const en = {
   "settings.storage.desc": "SQLite in {wal} mode with {fk} and local cover caching.",
   "settings.storage.dbLabel": "SQLite database",
   "settings.storage.coversLabel": "Cover art cache",
+  "settings.storage.backupsLabel": "Automatic backups",
   "settings.storage.copyPath": "Copy path",
+
+  // Sidebar & Settings guide button
+  "sidebar.helpGuide": "Setup guide & help",
+  "settings.openGuide": "Initial Guide",
+
+  // Dialogs (v1.1.0)
+  "dialog.exportBackupTitle": "Export portable Kotozumi backup",
+  "dialog.importBackupTitle": "Import portable Kotozumi backup",
+  "dialog.filterBackup": "Kotozumi portable backup (*.kotozumi.json)",
+  "dialog.pickSyncFolderTitle": "Choose a synchronized folder (Syncthing, Drive, OneDrive…)",
+
+  // WebSocket presets & live probe
+  "wsPreset.lunaOrigin": "LunaTranslator (recommended)",
+  "wsPreset.lunaRoot": "LunaTranslator (root port)",
+  "wsPreset.textractor": "Textractor WebSocket",
+  "wsPreset.custom": "Custom",
+  "wsProbe.testNow": "Test connection now",
+  "wsProbe.testing": "Testing connection…",
+  "wsProbe.connected": "Connected! A texthooker is listening on {url}.",
+  "wsProbe.refused": "No texthooker is listening on {url} right now. Start LunaTranslator or Textractor first.",
+  "wsProbe.timeout": "Timed out trying to reach {url}. Check that your texthooker WebSocket output is enabled.",
+  "wsProbe.invalidUrl": "WebSocket URL must start with ws:// (for example ws://127.0.0.1:2333).",
+  "wsProbe.error": "Could not connect to {url}.",
+  "settings.reader.presetsLabel": "Quick WebSocket presets",
+
+  // Unlinked synced VNs
+  "vnCard.unlinkedBadge": "Unlinked",
+  "vnCard.linkExecutable": "Link local executable",
+  "vnCard.linkExecutableTip": "This VN was synced from another device. Choose its executable on this computer to launch it.",
+
+  // Reader smart empty state
+  "reader.waitingFriendlyDesc":
+    "Kotozumi is listening locally on your PC for text from your texthooker. Nothing is sent over the internet.",
+  "reader.waitingTechDetails": "Technical details",
+  "reader.howToConnectBtn": "See how to connect LunaTranslator / Textractor",
+  "reader.quickPresetLabel": "Switch WebSocket preset",
+
+  // Sync & backup toasts
+  "toast.exeLinked": "Local executable linked for «{title}»",
+  "toast.exeLinkError": "Could not link local executable",
+  "toast.syncSuccess": "Sync complete (rev {rev})",
+  "toast.syncDetail": "{vns} VNs · {sessions} sessions · {words} words",
+  "toast.syncUpToDate": "Already up to date (rev {rev})",
+  "toast.syncFailed": "Synchronization failed",
+  "toast.backupExported": "Portable backup exported ({vns} VNs, {sessions} sessions)",
+  "toast.backupImported": "Backup imported ({mode}) — safety backup saved automatically",
+  "toast.backupError": "Backup operation failed",
+  "toast.githubConnected": "Connected to GitHub as @{user}",
+  "toast.githubDisconnected": "Disconnected from GitHub cloud sync",
+
+  // Onboarding Wizard (5 steps)
+  "onboarding.badge": "Setup Guide · Kotozumi",
+  "onboarding.stepOf": "Step {current} of {total}",
+  "onboarding.skip": "Skip for now",
+  "onboarding.back": "Back",
+  "onboarding.next": "Next",
+  "onboarding.finish": "Start reading",
+
+  "onboarding.step1.nav": "How it works",
+  "onboarding.step1.title": "Welcome to Kotozumi (言積み)",
+  "onboarding.step1.subtitle": "Here is how your Visual Novel connects to Kotozumi in 4 simple pieces.",
+  "onboarding.step1.nodeVn": "Visual Novel",
+  "onboarding.step1.nodeVnSub": "Your game on Linux or Windows",
+  "onboarding.step1.nodeHook": "Texthooker",
+  "onboarding.step1.nodeHookSub": "Extracts dialogue lines",
+  "onboarding.step1.nodeReader": "Kotozumi Reader",
+  "onboarding.step1.nodeReaderSub": "Dictionary & reading stats",
+  "onboarding.step1.nodeAnki": "Anki",
+  "onboarding.step1.nodeAnkiSub": "1-click card mining",
+  "onboarding.step1.wsTitle": "What is a local WebSocket (127.0.0.1)?",
+  "onboarding.step1.wsExplain":
+    "127.0.0.1 is a private address that points only to your own computer. When your texthooker extracts a Japanese line from the game, it sends that line locally over 127.0.0.1 to Kotozumi Reader — nothing ever leaves your PC or goes to the internet.",
+  "onboarding.step1.wsWhy":
+    "Kotozumi waits for a texthooker because Visual Novel engines store text differently in memory; dedicated hookers like LunaTranslator or Textractor handle extraction reliably while Kotozumi focuses on offline dictionary lookup, reading speed tracking, and Anki mining.",
+
+  "onboarding.step2.nav": "Texthooker",
+  "onboarding.step2.title": "Connect your Texthooker",
+  "onboarding.step2.subtitle": "Pick your operating system and choose a WebSocket preset.",
+  "onboarding.step2.tabLinux": "Linux (Wine / Proton)",
+  "onboarding.step2.tabWindows": "Windows",
+  "onboarding.step2.recTitle": "Recommended: LunaTranslator",
+  "onboarding.step2.recDesc":
+    "Best all-around compatibility (classic VNs, Unity, Ren'Py, built-in OCR fallback) and native WebSocket output. Enable Output → WebSocket in LunaTranslator settings.",
+  "onboarding.step2.altTitle": "Classic alternative: Textractor + WebSocket extension",
+  "onboarding.step2.altDesc":
+    "Lightweight classic hooker for Win32 visual novels. Install the Textractor WebSocket extension (default port 6677) and attach it to your game process.",
+  "onboarding.step2.linuxRuleTitle": "Golden rule on Linux (Wine / Proton)",
+  "onboarding.step2.linuxRuleDesc":
+    "Your texthooker MUST run inside the exact same Wine/Proton prefix and same architecture (x64 or x86) as the Visual Novel — otherwise it cannot see the game's memory.",
+  "onboarding.step2.cmdProtontricks": "Steam / Proton (protontricks)",
+  "onboarding.step2.cmdWine": "Standalone Wine prefix",
+  "onboarding.step2.cmdLutris": "Lutris",
+  "onboarding.step2.cmdLutrisBody":
+    "Select your VN in Lutris → click the Wine menu (bottom bar) → «Run EXE inside Wine prefix» → pick LunaTranslator.exe.",
+  "onboarding.step2.winSteps":
+    "1. Launch your Visual Novel. 2. Open LunaTranslator (or Textractor) and attach to the game window. 3. Enable WebSocket output, then test the connection below.",
+  "onboarding.step2.presetTitle": "WebSocket preset",
+  "onboarding.step2.customUrlPlaceholder": "ws://127.0.0.1:2333/api/ws/text/origin",
+
+  "onboarding.step3.nav": "Dictionary & Jiten",
+  "onboarding.step3.title": "Offline Dictionary & Jiten",
+  "onboarding.step3.subtitle": "Import a Yomitan dictionary (.zip) and test Shift + Hover right here.",
+  "onboarding.step3.dictInstalled": "Installed: {sources}",
+  "onboarding.step3.dictMissing": "No offline dictionary imported yet. Import a Jitendex or JMdict Yomitan .zip file.",
+  "onboarding.step3.importZip": "Import Jitendex / JMdict (.zip)",
+  "onboarding.step3.downloadFreq": "Download Jiten frequencies",
+  "onboarding.step3.jitenKeyTitle": "Jiten API Key (optional)",
+  "onboarding.step3.jitenKeyDesc":
+    "Unlocks personalized vocabulary coverage percentages and raises the daily quota to 100 decks/day. Stored strictly in your OS keyring.",
+  "onboarding.step3.sandboxTitle": "Try Shift + Hover right now",
+  "onboarding.step3.sandboxHint":
+    "Hold Shift and move your cursor over any Japanese word below (or hover directly if Direct Hover is enabled).",
+  "onboarding.step3.sandboxNeedDict":
+    "Import a dictionary .zip above first, then hold Shift and hover over the sentence below to see instant deinflection and definitions.",
+  "onboarding.step3.sandboxSentence": "今日は静かな夜に、新しい物語をゆっくり読んでみよう。",
+
+  "onboarding.step4.nav": "Anki Mining",
+  "onboarding.step4.title": "1-Click Anki Mining (optional)",
+  "onboarding.step4.subtitle": "Verify AnkiConnect and pick your target deck and note type.",
+  "onboarding.step4.checkAnki": "Verify AnkiConnect (127.0.0.1:8765)",
+  "onboarding.step4.ankiOk": "Connected to AnkiConnect v{version} ({decks} decks found).",
+  "onboarding.step4.ankiOffline":
+    "Could not reach AnkiConnect on 127.0.0.1:8765. Open Anki with the AnkiConnect add-on (code 2055492159) installed, or skip this step for now.",
+  "onboarding.step4.howToMineTitle": "How mining works while reading",
+  "onboarding.step4.howToMineDesc":
+    "While inspecting a word in Kotozumi Reader, press M (or click Mine) to send the word, sentence, reading, definition, a screenshot of the VN window, and the recent audio clip straight to Anki. You can fine-tune field mappings anytime in Settings.",
+
+  "onboarding.step5.nav": "Sync & Backups",
+  "onboarding.step5.title": "Account & Progress Backups (optional)",
+  "onboarding.step5.subtitle": "Keep your reading history, streaks, and vocabulary safe across devices and upgrades.",
+  "onboarding.step5.cloudTitle": "Cloud Sync (GitHub Private Gist)",
+  "onboarding.step5.cloudDesc":
+    "Sign in with GitHub Device Flow to sync your library metadata, sessions, known words, and portable preferences via a private Gist. Executable paths and API keys never leave your machine.",
+  "onboarding.step5.folderTitle": "Local Sync Folder",
+  "onboarding.step5.folderDesc":
+    "Sync via Syncthing, Google Drive, OneDrive, or Nextcloud by picking a shared folder.",
+  "onboarding.step5.localTitle": "Stay local only",
+  "onboarding.step5.localDesc":
+    "Everything stays on this PC. Kotozumi automatically creates database backups before upgrades and lets you export portable .kotozumi.json files anytime in Settings.",
+  "onboarding.step5.pickFolder": "Choose sync folder",
+  "onboarding.step5.folderSelected": "Sync folder: {path}",
+  "onboarding.step5.syncReady": "Connected as @{user}",
+
+  // Settings — Account, Sync & Portable Backups
+  "settings.sync.title": "Account, Sync & Backups",
+  "settings.sync.desc":
+    "Sync your reading sessions, library metadata, known words, and portable preferences across devices. Executable paths, Wine prefixes, and API keys always stay local.",
+  "settings.sync.statusGithub": "GitHub · @{user}",
+  "settings.sync.statusFolder": "Sync Folder",
+  "settings.sync.statusLocal": "Local only",
+  "settings.sync.lastSync": "Last sync: {time}",
+  "settings.sync.neverSynced": "Not synced yet",
+  "settings.sync.deviceId": "Device ID",
+  "settings.sync.syncNow": "Sync now",
+  "settings.sync.syncing": "Syncing…",
+  "settings.sync.autoTitle": "Automatic synchronization",
+  "settings.sync.autoDesc": "Automatically sync when Kotozumi starts and when a reading session ends.",
+  "settings.sync.githubSection": "Cloud Sync (GitHub Private Gist)",
+  "settings.sync.githubDesc":
+    "Authenticates via GitHub Device Flow (gist scope only) and stores your OAuth token exclusively in the OS keyring.",
+  "settings.sync.githubConnectedAs": "Signed in as @{user}",
+  "settings.sync.githubSignIn": "Sign in with GitHub",
+  "settings.sync.githubSignOut": "Disconnect GitHub",
+  "settings.sync.githubMissingClientId":
+    "Cloud login is disabled in this build because KOTOZUMI_GITHUB_CLIENT_ID was not configured at build time. You can still use Local Sync Folder, portable backups, or enter your own GitHub OAuth App Client ID below (see docs/SYNC_SETUP.md).",
+  "settings.sync.githubCustomClientIdLabel": "Custom GitHub OAuth App Client ID (optional)",
+  "settings.sync.githubCustomClientIdPlaceholder": "Ov23li…",
+  "settings.sync.deviceCodeTitle": "Authorize Kotozumi on GitHub",
+  "settings.sync.deviceCodeStep1": "1. Open {url} in your browser.",
+  "settings.sync.deviceCodeStep2": "2. Enter this code and authorize access:",
+  "settings.sync.deviceCodeWaiting": "Waiting for GitHub authorization…",
+  "settings.sync.deviceCodeExpired": "The authorization code expired. Start again to get a new code.",
+  "settings.sync.deviceCodeDenied": "Authorization was denied on GitHub.",
+  "settings.sync.cancelAuth": "Cancel",
+  "settings.sync.folderSection": "Synced Folder (Syncthing / Drive / OneDrive / Nextcloud)",
+  "settings.sync.folderDesc":
+    "Reads and writes kotozumi-sync.json atomically using the same deterministic merge engine.",
+  "settings.sync.folderNone": "No sync folder configured",
+  "settings.sync.chooseFolder": "Choose folder",
+  "settings.sync.clearFolder": "Disable folder sync",
+  "settings.sync.backupSection": "Portable Backup (.kotozumi.json)",
+  "settings.sync.backupDesc":
+    "Export or import your portable profile across versions or machines. Importing always creates an automatic SQLite safety backup first.",
+  "settings.sync.exportBtn": "Export .kotozumi.json",
+  "settings.sync.importBtn": "Import .kotozumi.json",
+  "settings.sync.importModalTitle": "Import portable backup",
+  "settings.sync.importModalFile": "Selected file: {path}",
+  "settings.sync.importModalDesc":
+    "Choose how to import this backup. Kotozumi will automatically save a local SQLite backup before making any changes.",
+  "settings.sync.importMergeTitle": "Merge (non-destructive — recommended)",
+  "settings.sync.importMergeDesc":
+    "Combines reading sessions, known words, and library metadata using deterministic conflict resolution while keeping your local executable links.",
+  "settings.sync.importReplaceTitle": "Replace profile",
+  "settings.sync.importReplaceDesc":
+    "Replaces your library, sessions, and known words with the backup contents (preserving matching local executable links).",
+  "settings.sync.importConfirmMerge": "Import & Merge",
+  "settings.sync.importConfirmReplace": "Replace with Backup",
 } as const;
 
 export type TranslationKey = keyof typeof en;

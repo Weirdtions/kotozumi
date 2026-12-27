@@ -451,5 +451,203 @@ export const ja = {
   "settings.storage.desc": "{wal} モードの SQLite（{fk}）とローカル表紙キャッシュ。",
   "settings.storage.dbLabel": "SQLite データベース",
   "settings.storage.coversLabel": "表紙キャッシュ",
+  "settings.storage.backupsLabel": "自動バックアップ",
   "settings.storage.copyPath": "パスをコピー",
+
+  // Sidebar & Settings guide button
+  "sidebar.helpGuide": "初期ガイド・ヘルプ",
+  "settings.openGuide": "初期ガイド",
+
+  // Dialogs (v1.1.0)
+  "dialog.exportBackupTitle": "ポータブルバックアップをエクスポート",
+  "dialog.importBackupTitle": "ポータブルバックアップをインポート",
+  "dialog.filterBackup": "Kotozumi バックアップ (*.kotozumi.json)",
+  "dialog.pickSyncFolderTitle": "同期フォルダを選択（Syncthing、Drive、OneDrive など）",
+
+  // WebSocket presets & live probe
+  "wsPreset.lunaOrigin": "LunaTranslator（推奨）",
+  "wsPreset.lunaRoot": "LunaTranslator（ルート）",
+  "wsPreset.textractor": "Textractor WebSocket",
+  "wsPreset.custom": "カスタム",
+  "wsProbe.testNow": "今すぐ接続テスト",
+  "wsProbe.testing": "接続テスト中…",
+  "wsProbe.connected": "接続成功！ {url} でテキストフッカーが待機しています。",
+  "wsProbe.refused": "{url} でテキストフッカーが見つかりません。先に LunaTranslator または Textractor を起動してください。",
+  "wsProbe.timeout": "{url} への接続がタイムアウトしました。WebSocket 出力が有効か確認してください。",
+  "wsProbe.invalidUrl": "WebSocket URL は ws:// で始まる必要があります（例: ws://127.0.0.1:2333）。",
+  "wsProbe.error": "{url} に接続できませんでした。",
+  "settings.reader.presetsLabel": "WebSocket クイックプリセット",
+
+  // Unlinked synced VNs
+  "vnCard.unlinkedBadge": "未リンク",
+  "vnCard.linkExecutable": "ローカル実行ファイルを関連付け",
+  "vnCard.linkExecutableTip": "別端末から同期された作品です。この PC 上の実行ファイルを選択すると起動できます。",
+
+  // Reader smart empty state
+  "reader.waitingFriendlyDesc":
+    "Kotozumi はこの PC 上のテキストフッカーからのテキストをローカル待機しています。インターネットへ送信されません。",
+  "reader.waitingTechDetails": "技術的な詳細",
+  "reader.howToConnectBtn": "LunaTranslator / Textractor の接続方法を見る",
+  "reader.quickPresetLabel": "WebSocket プリセット切替",
+
+  // Sync & backup toasts
+  "toast.exeLinked": "「{title}」のローカル実行ファイルを関連付けました",
+  "toast.exeLinkError": "実行ファイルを関連付けられませんでした",
+  "toast.syncSuccess": "同期が完了しました (rev {rev})",
+  "toast.syncDetail": "作品 {vns} · セッション {sessions} · 単語 {words}",
+  "toast.syncUpToDate": "最新状態です (rev {rev})",
+  "toast.syncFailed": "同期に失敗しました",
+  "toast.backupExported": "バックアップを書き出しました（作品 {vns}、セッション {sessions}）",
+  "toast.backupImported": "バックアップを取り込みました（{mode}）— 事前バックアップを自動保存済み",
+  "toast.backupError": "バックアップ処理に失敗しました",
+  "toast.githubConnected": "GitHub（@{user}）と連携しました",
+  "toast.githubDisconnected": "GitHub クラウド同期を解除しました",
+
+  // Onboarding Wizard (5 steps)
+  "onboarding.badge": "初期ガイド · Kotozumi",
+  "onboarding.stepOf": "ステップ {current} / {total}",
+  "onboarding.skip": "今はスキップ",
+  "onboarding.back": "戻る",
+  "onboarding.next": "次へ",
+  "onboarding.finish": "読書を始める",
+
+  "onboarding.step1.nav": "仕組み",
+  "onboarding.step1.title": "Kotozumi (言積み) へようこそ",
+  "onboarding.step1.subtitle": "ビジュアルノベルと Kotozumi の連携は 4 つのステップで完結します。",
+  "onboarding.step1.nodeVn": "ビジュアルノベル",
+  "onboarding.step1.nodeVnSub": "Linux / Windows 上のゲーム",
+  "onboarding.step1.nodeHook": "テキストフッカー",
+  "onboarding.step1.nodeHookSub": "セリフを抽出",
+  "onboarding.step1.nodeReader": "Kotozumi Reader",
+  "onboarding.step1.nodeReaderSub": "辞書・読書統計",
+  "onboarding.step1.nodeAnki": "Anki",
+  "onboarding.step1.nodeAnkiSub": "1クリック作成",
+  "onboarding.step1.wsTitle": "ローカル WebSocket (127.0.0.1) とは？",
+  "onboarding.step1.wsExplain":
+    "127.0.0.1 はお使いの PC 自身だけを指すローカルアドレスです。テキストフッカーが抽出した日本語のセリフを 127.0.0.1 経由で Kotozumi Reader へ渡すだけで、データが外部に送信されることはありません。",
+  "onboarding.step1.wsWhy":
+    "エンジンごとにゲーム内のテキスト保持方式が異なるため、LunaTranslator や Textractor が抽出を担当し、Kotozumi がオフライン辞書・読書速度計測・Anki マイニングを担当します。",
+
+  "onboarding.step2.nav": "テキストフッカー",
+  "onboarding.step2.title": "テキストフッカーを接続",
+  "onboarding.step2.subtitle": "OS を選択し、WebSocket プリセットを設定します。",
+  "onboarding.step2.tabLinux": "Linux (Wine / Proton)",
+  "onboarding.step2.tabWindows": "Windows",
+  "onboarding.step2.recTitle": "推奨: LunaTranslator",
+  "onboarding.step2.recDesc":
+    "Unity・Ren'Py・従来の VN に幅広く対応し、OCR と標準 WebSocket 出力を備えています。LunaTranslator の設定で「出力 → WebSocket」を有効にしてください。",
+  "onboarding.step2.altTitle": "定番の代替手段: Textractor + WebSocket 拡張",
+  "onboarding.step2.altDesc":
+    "Win32 向け軽量フッカーです。WebSocket 拡張（既定ポート 6677）を導入し、ゲームプロセスへアタッチします。",
+  "onboarding.step2.linuxRuleTitle": "Linux (Wine / Proton) での重要なルール",
+  "onboarding.step2.linuxRuleDesc":
+    "テキストフッカーは必ず作品と「同じ Wine / Proton プレフィックス」かつ「同じアーキテクチャ (x64 / x86)」内で起動してください。別プレフィックスからはゲームメモリを読めません。",
+  "onboarding.step2.cmdProtontricks": "Steam / Proton (protontricks)",
+  "onboarding.step2.cmdWine": "通常の Wine プレフィックス",
+  "onboarding.step2.cmdLutris": "Lutris",
+  "onboarding.step2.cmdLutrisBody":
+    "Lutris で対象作品を選択 → 下部の Wine メニュー →「Run EXE inside Wine prefix」から LunaTranslator.exe を起動します。",
+  "onboarding.step2.winSteps":
+    "1. ビジュアルノベルを起動。2. LunaTranslator（または Textractor）を起動してゲームにアタッチ。3. WebSocket 出力を有効化し、下で接続テストを実行します。",
+  "onboarding.step2.presetTitle": "WebSocket プリセット",
+  "onboarding.step2.customUrlPlaceholder": "ws://127.0.0.1:2333/api/ws/text/origin",
+
+  "onboarding.step3.nav": "辞書と Jiten",
+  "onboarding.step3.title": "オフライン辞書と Jiten",
+  "onboarding.step3.subtitle": "Yomitan 辞書 (.zip) を取り込み、この場で Shift + ホバーを試せます。",
+  "onboarding.step3.dictInstalled": "導入済み: {sources}",
+  "onboarding.step3.dictMissing": "オフライン辞書が未導入です。Jitendex または JMdict の Yomitan 形式 .zip を読み込んでください。",
+  "onboarding.step3.importZip": "Jitendex / JMdict (.zip) をインポート",
+  "onboarding.step3.downloadFreq": "Jiten 頻度表をダウンロード",
+  "onboarding.step3.jitenKeyTitle": "Jiten API キー（任意）",
+  "onboarding.step3.jitenKeyDesc":
+    "個人の語彙カバー率表示と 1 日 100 デッキ上限が有効になります。キーは OS のキーリングにのみ保存されます。",
+  "onboarding.step3.sandboxTitle": "Shift + ホバーを今すぐ試す",
+  "onboarding.step3.sandboxHint":
+    "Shift キーを押しながら下の日本語にカーソルを重ねてください（ダイレクトホバー有効時はそのまま）。",
+  "onboarding.step3.sandboxNeedDict":
+    "上で辞書 .zip を読み込むと、下の例文で活用解析と定義ポップアップをすぐに試せます。",
+  "onboarding.step3.sandboxSentence": "今日は静かな夜に、新しい物語をゆっくり読んでみよう。",
+
+  "onboarding.step4.nav": "Anki マイニング",
+  "onboarding.step4.title": "1クリック Anki マイニング（任意）",
+  "onboarding.step4.subtitle": "AnkiConnect を確認し、追加先デッキとノートタイプを選択できます。",
+  "onboarding.step4.checkAnki": "AnkiConnect を確認 (127.0.0.1:8765)",
+  "onboarding.step4.ankiOk": "AnkiConnect v{version} に接続済み（{decks} デッキ検出）。",
+  "onboarding.step4.ankiOffline":
+    "127.0.0.1:8765 で AnkiConnect が見つかりません。AnkiConnect アドオン（コード 2055492159）導入済みの Anki を起動するか、この手順をスキップしてください。",
+  "onboarding.step4.howToMineTitle": "読書中のマイニング方法",
+  "onboarding.step4.howToMineDesc":
+    "Kotozumi Reader で単語を確認しながら M キー（またはマイニングボタン）を押すと、単語・例文・読み・意味・ゲーム画面スクリーンショット・直近音声を Anki へ送信します。フィールド割り当ては設定からいつでも調整できます。",
+
+  "onboarding.step5.nav": "同期とバックアップ",
+  "onboarding.step5.title": "アカウントと進捗バックアップ（任意）",
+  "onboarding.step5.subtitle": "読書記録・連続日数・既知単語を複数端末やアップデート間で安全に保ちます。",
+  "onboarding.step5.cloudTitle": "クラウド同期（GitHub 非公開 Gist）",
+  "onboarding.step5.cloudDesc":
+    "GitHub Device Flow でログインし、作品メタデータ・セッション・既知単語・ポータブル設定を非公開 Gist に同期します。実行ファイルパスや API キーは端末外へ出ません。",
+  "onboarding.step5.folderTitle": "ローカル同期フォルダ",
+  "onboarding.step5.folderDesc":
+    "Syncthing・Google Drive・OneDrive・Nextcloud などの共有フォルダを使って同期します。",
+  "onboarding.step5.localTitle": "ローカルのみで利用",
+  "onboarding.step5.localDesc":
+    "すべてのデータはこの PC に保存されます。アップデート前の自動バックアップと .kotozumi.json のエクスポートがいつでも利用できます。",
+  "onboarding.step5.pickFolder": "同期フォルダを選択",
+  "onboarding.step5.folderSelected": "同期フォルダ: {path}",
+  "onboarding.step5.syncReady": "@{user} として連携済み",
+
+  // Settings — Account, Sync & Portable Backups
+  "settings.sync.title": "アカウント・同期・バックアップ",
+  "settings.sync.desc":
+    "読書セッション・ライブラリ情報・既知単語・ポータブル設定を端末間で同期します。実行ファイルパス・Wine プレフィックス・API キーは常にローカル限定です。",
+  "settings.sync.statusGithub": "GitHub · @{user}",
+  "settings.sync.statusFolder": "同期フォルダ",
+  "settings.sync.statusLocal": "ローカルのみ",
+  "settings.sync.lastSync": "最終同期: {time}",
+  "settings.sync.neverSynced": "未同期",
+  "settings.sync.deviceId": "端末 ID",
+  "settings.sync.syncNow": "今すぐ同期",
+  "settings.sync.syncing": "同期中…",
+  "settings.sync.autoTitle": "自動同期",
+  "settings.sync.autoDesc": "アプリ起動時および読書セッション終了時に自動で同期します。",
+  "settings.sync.githubSection": "クラウド同期（GitHub 非公開 Gist）",
+  "settings.sync.githubDesc":
+    "GitHub Device Flow（gist スコープのみ）で認証し、OAuth トークンは OS キーリングのみに保存されます。",
+  "settings.sync.githubConnectedAs": "@{user} としてログイン中",
+  "settings.sync.githubSignIn": "GitHub でログイン",
+  "settings.sync.githubSignOut": "GitHub 連携を解除",
+  "settings.sync.githubMissingClientId":
+    "このビルドには KOTOZUMI_GITHUB_CLIENT_ID が設定されていないためクラウドログインは無効です。同期フォルダやポータブルバックアップを使うか、下で独自の GitHub OAuth App Client ID を入力してください（docs/SYNC_SETUP.md 参照）。",
+  "settings.sync.githubCustomClientIdLabel": "カスタム GitHub OAuth App Client ID（任意）",
+  "settings.sync.githubCustomClientIdPlaceholder": "Ov23li…",
+  "settings.sync.deviceCodeTitle": "GitHub で Kotozumi を認可",
+  "settings.sync.deviceCodeStep1": "1. ブラウザで {url} を開きます。",
+  "settings.sync.deviceCodeStep2": "2. 次のコードを入力してアクセスを許可します:",
+  "settings.sync.deviceCodeWaiting": "GitHub の認可を待機中…",
+  "settings.sync.deviceCodeExpired": "認証コードの有効期限が切れました。やり直してください。",
+  "settings.sync.deviceCodeDenied": "GitHub で認可が拒否されました。",
+  "settings.sync.cancelAuth": "キャンセル",
+  "settings.sync.folderSection": "同期フォルダ（Syncthing / Drive / OneDrive / Nextcloud）",
+  "settings.sync.folderDesc":
+    "同じ決定論的マージエンジンを用いて kotozumi-sync.json をアトミックに読み書きします。",
+  "settings.sync.folderNone": "同期フォルダ未設定",
+  "settings.sync.chooseFolder": "フォルダを選択",
+  "settings.sync.clearFolder": "フォルダ同期を解除",
+  "settings.sync.backupSection": "ポータブルバックアップ (.kotozumi.json)",
+  "settings.sync.backupDesc":
+    "バージョン間や別 PC へポータブルデータを書き出し・取り込みできます。取り込み前には必ず自動で SQLite バックアップを作成します。",
+  "settings.sync.exportBtn": ".kotozumi.json をエクスポート",
+  "settings.sync.importBtn": ".kotozumi.json をインポート",
+  "settings.sync.importModalTitle": "ポータブルバックアップをインポート",
+  "settings.sync.importModalFile": "選択ファイル: {path}",
+  "settings.sync.importModalDesc":
+    "取り込み方法を選択してください。変更を適用する前にローカル DB の安全バックアップを自動保存します。",
+  "settings.sync.importMergeTitle": "マージ（非破壊・推奨）",
+  "settings.sync.importMergeDesc":
+    "読書セッション・既知単語・ライブラリ情報を決定論的に統合し、ローカルの実行ファイル設定を維持します。",
+  "settings.sync.importReplaceTitle": "プロフィールを置換",
+  "settings.sync.importReplaceDesc":
+    "ライブラリ・セッション・既知単語をバックアップ内容で置き換えます（一致作品のローカル実行ファイル関連付けは保持）。",
+  "settings.sync.importConfirmMerge": "マージしてインポート",
+  "settings.sync.importConfirmReplace": "バックアップで置換",
 } satisfies TranslationDict;

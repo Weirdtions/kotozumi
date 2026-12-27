@@ -9,6 +9,8 @@ pub const TEXTHOOK_STATUS_CHANGED: &str = "texthook-status-changed";
 pub const READER_LINE_RECEIVED: &str = "reader-line-received";
 pub const TELEMETRY_UPDATED: &str = "telemetry-updated";
 pub const SETTINGS_UPDATED: &str = "settings-updated";
+pub const OPEN_ONBOARDING: &str = "open-onboarding";
+pub const SYNC_STATUS_UPDATED: &str = "sync-status-updated";
 
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,4 +93,10 @@ pub struct TelemetrySnapshot {
     pub paused_afk: bool,
     pub afk_timeout_secs: u64,
     pub last_activity_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenOnboardingEvent {
+    pub step: u8,
 }

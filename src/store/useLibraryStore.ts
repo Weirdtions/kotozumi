@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { DEFAULT_LANGUAGE, translate, useI18nStore } from "../i18n";
-import { api, toAppError } from "../lib/tauri";
+import { api, syncApi, toAppError } from "../lib/tauri";
 import type {
   AppInfo,
   AppSettings,
@@ -11,6 +11,8 @@ import type {
   RefreshSummary,
   RunningGame,
   SessionEvent,
+  SyncOutcome,
+  SyncStatus,
   Vn,
   VnFilter,
   VnInput,
@@ -47,6 +49,16 @@ const EMPTY_SETTINGS: AppSettings = {
   readerLineHeight: 1.7,
   readerFontFamily: "sans",
   readerAlwaysOnTop: false,
+  onboardingCompleted: true,
+  onboardingVersion: 0,
+  dailyCharGoal: null,
+  syncMode: "local",
+  syncFolderPath: null,
+  syncAutoEnabled: false,
+  syncLastAt: null,
+  syncGithubUser: null,
+  syncGithubGistId: null,
+  syncGithubClientId: null,
 };
 
 let nextToastId = 1;
@@ -59,9 +71,11 @@ interface LibraryState {
   appInfo: AppInfo | null;
   settings: AppSettings;
   keyStatus: JitenKeyStatus | null;
+  syncStatus: SyncStatus | null;
 
   bootstrapping: boolean;
   loadingLibrary: boolean;
+  syncing: boolean;
   refreshingIds: Record<number, boolean>;
   libraryRefresh: RefreshProgress | null;
   toasts: Toast[];
@@ -73,11 +87,15 @@ interface LibraryState {
 
   createVn: (input: VnInput) => Promise<Vn>;
   updateVn: (id: number, input: VnInput) => Promise<Vn>;
+  linkVnExecutable: (id: number, exePath: string) => Promise<Vn>;
   deleteVn: (id: number) => Promise<void>;
   launchVn: (id: number) => Promise<void>;
   openReaderWindow: () => Promise<void>;
   refreshVn: (id: number) => Promise<void>;
   refreshLibrary: () => Promise<RefreshSummary | null>;
+
+  loadSyncStatus: () => Promise<SyncStatus | null>;
+  syncNow: () => Promise<SyncOutcome | null>;
 
   saveSettings: (settings: AppSettings) => Promise<void>;
   saveJitenKey: (key: string) => Promise<JitenKeyStatus>;
@@ -85,6 +103,7 @@ interface LibraryState {
   deleteJitenKey: () => Promise<void>;
 
   handleSettingsUpdated: (settings: AppSettings) => void;
+  handleSyncStatusUpdated: (status: SyncStatus) => void;
   handleSessionEvent: (event: SessionEvent) => void;
   handleRefreshProgress: (progress: RefreshProgress) => void;
   pushToast: (toast: Omit<Toast, "id">) => void;
@@ -99,9 +118,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   appInfo: null,
   settings: { ...EMPTY_SETTINGS },
   keyStatus: null,
+  syncStatus: null,
 
   bootstrapping: true,
   loadingLibrary: false,
+  syncing: false,
   refreshingIds: {},
   libraryRefresh: null,
   toasts: [],
@@ -122,19 +143,21 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   bootstrap: async () => {
     set({ bootstrapping: true });
     try {
-      const [platform, appInfo, settings, keyStatus, runningList, vns] = await Promise.all([
-        api.getPlatformInfo(),
-        api.getAppInfo(),
-        api.getSettings(),
-        api.jitenKeyStatus().catch(() => ({
-          configured: false,
-          masked: null,
-          valid: null,
-          message: translate("toast.keyringUnavailable"),
-        })),
-        api.getRunningVns(),
-        api.listVns(get().filter),
-      ]);
+      const [platform, appInfo, settings, keyStatus, runningList, vns, syncStatus] =
+        await Promise.all([
+          api.getPlatformInfo(),
+          api.getAppInfo(),
+          api.getSettings(),
+          api.jitenKeyStatus().catch(() => ({
+            configured: false,
+            masked: null,
+            valid: null,
+            message: translate("toast.keyringUnavailable"),
+          })),
+          api.getRunningVns(),
+          api.listVns(get().filter),
+          syncApi.getStatus().catch(() => null),
+        ]);
 
       useI18nStore.getState().setLanguage(settings.uiLanguage);
 
@@ -148,6 +171,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         appInfo,
         settings,
         keyStatus,
+        syncStatus,
         running,
         vns,
         bootstrapping: false,
@@ -222,6 +246,73 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       });
     }
     return result.vn;
+  },
+
+  linkVnExecutable: async (id, exePath) => {
+    try {
+      const updated = await api.linkVnExecutable(id, exePath);
+      set((s) => ({
+        vns: s.vns.map((v) => (v.id === id ? updated : v)),
+      }));
+      get().pushToast({
+        tone: "success",
+        title: translate("toast.exeLinked", { title: updated.title }),
+      });
+      return updated;
+    } catch (err) {
+      const e = toAppError(err);
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.exeLinkError"),
+        detail: e.message,
+      });
+      throw e;
+    }
+  },
+
+  loadSyncStatus: async () => {
+    try {
+      const status = await syncApi.getStatus();
+      set({ syncStatus: status });
+      return status;
+    } catch {
+      return null;
+    }
+  },
+
+  syncNow: async () => {
+    set({ syncing: true });
+    try {
+      const outcome = await syncApi.syncNow();
+      await Promise.all([get().loadLibrary(), get().loadSyncStatus()]);
+      const freshSettings = await api.getSettings().catch(() => null);
+      if (freshSettings) {
+        useI18nStore.getState().setLanguage(freshSettings.uiLanguage);
+        set({ settings: freshSettings });
+      }
+      set({ syncing: false });
+      get().pushToast({
+        tone: "success",
+        title: outcome.pushed
+          ? translate("toast.syncSuccess", { rev: outcome.revision })
+          : translate("toast.syncUpToDate", { rev: outcome.revision }),
+        detail: translate("toast.syncDetail", {
+          vns: outcome.stats.vnsTotal,
+          sessions: outcome.stats.sessionsTotal,
+          words: outcome.stats.knownWordsTotal,
+        }),
+      });
+      return outcome;
+    } catch (err) {
+      const e = toAppError(err);
+      set({ syncing: false });
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.syncFailed"),
+        detail: e.message,
+      });
+      return null;
+    }
   },
 
   deleteVn: async (id) => {
@@ -420,6 +511,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   handleSettingsUpdated: (settings) => {
     useI18nStore.getState().setLanguage(settings.uiLanguage);
     set({ settings });
+  },
+
+  handleSyncStatusUpdated: (syncStatus) => {
+    set({ syncStatus });
+    void get().loadLibrary();
   },
 
   handleSessionEvent: (event) => {

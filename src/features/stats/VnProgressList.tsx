@@ -57,6 +57,7 @@ export function VnProgressList({ items }: VnProgressListProps) {
                     title={item.title}
                     originalTitle={item.originalTitle}
                     localPath={item.coverLocalPath}
+                    remoteUrl={item.coverRemoteUrl}
                     cacheKey={item.lastJitenSyncAt}
                   />
                 </div>
