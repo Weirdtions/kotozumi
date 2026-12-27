@@ -67,17 +67,17 @@ sudo apt update && sudo apt install kotozumi
 winget install Weirdtions.Kotozumi
 ```
 
-**Direct installers:** download `Kotozumi_1.1.0_x64-setup.exe` (NSIS per-user installer) or `Kotozumi_1.1.0_x64_en-US.msi` from [GitHub Releases](https://github.com/Weirdtions/kotozumi/releases).
+**Direct installers:** download `Kotozumi_1.2.0_x64-setup.exe` (NSIS per-user installer) or `Kotozumi_1.2.0_x64_en-US.msi` from [GitHub Releases](https://github.com/Weirdtions/kotozumi/releases).
 
 ---
 
 ### Portable Linux (AppImage)
 
-Download `Kotozumi_1.1.0_amd64.AppImage` from [GitHub Releases](https://github.com/Weirdtions/kotozumi/releases) and run it directly:
+Download `Kotozumi_1.2.0_amd64.AppImage` from [GitHub Releases](https://github.com/Weirdtions/kotozumi/releases) and run it directly:
 
 ```bash
-chmod +x Kotozumi_1.1.0_amd64.AppImage
-./Kotozumi_1.1.0_amd64.AppImage
+chmod +x Kotozumi_1.2.0_amd64.AppImage
+./Kotozumi_1.2.0_amd64.AppImage
 ```
 
 > **Note for local AppImage builds on Arch / CachyOS:** `linuxdeploy` may fail while running `strip` against recent Arch binaries. When building an AppImage locally on Arch, run:

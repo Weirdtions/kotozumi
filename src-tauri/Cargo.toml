@@ -1,6 +1,6 @@
 [package]
 name = "kotozumi"
-version = "1.1.0"
+version = "1.2.0"
 license = "MIT"
 repository = "https://github.com/Weirdtions/kotozumi"
 description = "Kotozumi (言積み) — Japanese visual novel library, launcher and reading tracker"
