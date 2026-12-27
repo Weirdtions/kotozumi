@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.svg" width="76" height="76" alt="Kotozumi icon">
+  <img src="assets/kotozumi-icon.png" width="76" height="76" alt="Kotozumi icon">
 </p>
 
 <h1 align="center">Kotozumi — 言積み</h1>
