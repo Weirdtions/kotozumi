@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { useI18n } from "../../i18n";
 import { formatInt, formatPlaytime } from "../../lib/format";
 import type { DailyActivity } from "../../types/models";
 
@@ -33,22 +34,11 @@ const LEVEL_COLORS: Record<0 | 1 | 2 | 3 | 4, string> = {
   4: "#fbbf24",
 };
 
-const MONTH_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
 function toLocalYmd(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
-}
-
-function formatLongDate(d: Date): string {
-  return d.toLocaleDateString("es", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 function intensityLevel(chars: number, maxChars: number): 0 | 1 | 2 | 3 | 4 {
@@ -62,6 +52,7 @@ function intensityLevel(chars: number, maxChars: number): 0 | 1 | 2 | 3 | 4 {
 }
 
 export function ActivityHeatmap({ daily }: ActivityHeatmapProps) {
+  const { locale, t } = useI18n();
   const [hovered, setHovered] = useState<HeatmapCell | null>(null);
 
   const { cells, weekCount, monthLabels } = useMemo(() => {
@@ -71,6 +62,14 @@ export function ActivityHeatmap({ daily }: ActivityHeatmapProps) {
       byDate.set(d.date, d);
       if (d.charsRead > maxChars) maxChars = d.charsRead;
     }
+
+    const monthFormatter = new Intl.DateTimeFormat(locale, { month: "short" });
+    const longFormatter = new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -98,12 +97,12 @@ export function ActivityHeatmap({ daily }: ActivityHeatmapProps) {
 
       if (inRange && dayOfWeek === 0 && cursor.getMonth() !== lastMonth) {
         lastMonth = cursor.getMonth();
-        months.push({ label: MONTH_SHORT[lastMonth] ?? "", weekIndex });
+        months.push({ label: monthFormatter.format(cursor), weekIndex });
       }
 
       gridCells.push({
         date: ymd,
-        label: formatLongDate(cursor),
+        label: longFormatter.format(cursor),
         charsRead,
         activeSeconds: entry?.activeSeconds ?? 0,
         cph: entry?.cph ?? 0,
@@ -119,7 +118,7 @@ export function ActivityHeatmap({ daily }: ActivityHeatmapProps) {
 
     const totalWeeks = Math.ceil(idx / 7);
     return { cells: gridCells, weekCount: totalWeeks, monthLabels: months };
-  }, [daily]);
+  }, [daily, locale]);
 
   const svgWidth = LEFT_LABEL_W + weekCount * STEP + 4;
   const svgHeight = TOP_LABEL_H + 7 * STEP + 4;
@@ -128,8 +127,8 @@ export function ActivityHeatmap({ daily }: ActivityHeatmapProps) {
     <section className="rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-washi-100">Actividad anual de lectura</h2>
-          <p className="mt-0.5 text-xs text-washi-500">Últimos 365 días por fecha local</p>
+          <h2 className="text-sm font-semibold text-washi-100">{t("stats.heatmapTitle")}</h2>
+          <p className="mt-0.5 text-xs text-washi-500">{t("stats.heatmapSubtitle")}</p>
         </div>
 
         {/* Hover detail or legend */}
@@ -138,21 +137,27 @@ export function ActivityHeatmap({ daily }: ActivityHeatmapProps) {
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-ink-900 px-2.5 py-1 text-[11px]">
               <span className="font-medium capitalize text-washi-100">{hovered.label}</span>
               <span className="text-washi-500">·</span>
-              <span className="font-mono text-amber-soft">{formatInt(hovered.charsRead)} car.</span>
+              <span className="font-mono text-amber-soft">
+                {formatInt(hovered.charsRead)} {t("format.charsShort")}
+              </span>
               <span className="text-washi-500">·</span>
               <span className="font-mono text-washi-300">
-                {hovered.activeSeconds > 0 ? formatPlaytime(hovered.activeSeconds) : "0 min"}
+                {hovered.activeSeconds > 0
+                  ? formatPlaytime(hovered.activeSeconds)
+                  : t("hud.zeroMin")}
               </span>
               {hovered.cph > 0 && (
                 <>
                   <span className="text-washi-500">·</span>
-                  <span className="font-mono text-teal-300">{formatInt(hovered.cph)} car/h</span>
+                  <span className="font-mono text-teal-300">
+                    {formatInt(hovered.cph)} {t("stats.trendCharsPerHour")}
+                  </span>
                 </>
               )}
             </div>
           ) : (
             <div className="flex items-center gap-1.5 text-[11px] text-washi-500">
-              <span>Menos</span>
+              <span>{t("stats.less")}</span>
               {([0, 1, 2, 3, 4] as const).map((lvl) => (
                 <span
                   key={lvl}
@@ -160,7 +165,7 @@ export function ActivityHeatmap({ daily }: ActivityHeatmapProps) {
                   style={{ backgroundColor: LEVEL_COLORS[lvl] }}
                 />
               ))}
-              <span>Más</span>
+              <span>{t("stats.more")}</span>
             </div>
           )}
         </div>
@@ -189,9 +194,9 @@ export function ActivityHeatmap({ daily }: ActivityHeatmapProps) {
 
           {/* Day-of-week labels (Mon, Wed, Fri) */}
           {[
-            { row: 1, label: "L" },
-            { row: 3, label: "X" },
-            { row: 5, label: "V" },
+            { row: 1, label: t("stats.weekdayMon") },
+            { row: 3, label: t("stats.weekdayWed") },
+            { row: 5, label: t("stats.weekdayFri") },
           ].map((d) => (
             <text
               key={d.row}

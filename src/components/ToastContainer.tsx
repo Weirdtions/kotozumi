@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 
+import { useI18n } from "../i18n";
 import { useLibraryStore, type ToastTone } from "../store/useLibraryStore";
 
 const TONE_STYLES: Record<ToastTone, { border: string; icon: typeof Info; iconColor: string }> = {
@@ -26,6 +27,7 @@ const TONE_STYLES: Record<ToastTone, { border: string; icon: typeof Info; iconCo
 };
 
 export function ToastContainer() {
+  const { t } = useI18n();
   const toasts = useLibraryStore((s) => s.toasts);
   const dismissToast = useLibraryStore((s) => s.dismissToast);
 
@@ -54,7 +56,7 @@ export function ToastContainer() {
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              aria-label="Cerrar aviso"
+              aria-label={t("common.dismissNotice")}
               className="rounded-md p-0.5 text-washi-500 transition-colors hover:bg-white/10 hover:text-washi-100"
             >
               <X className="h-3.5 w-3.5" />

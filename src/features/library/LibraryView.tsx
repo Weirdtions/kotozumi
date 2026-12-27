@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BookOpen, Loader2, Plus, SearchX, Settings } from "lucide-react";
 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { useI18n } from "../../i18n";
 import { useLibraryStore } from "../../store/useLibraryStore";
 import type { Vn } from "../../types/models";
 import { LibraryToolbar } from "./LibraryToolbar";
@@ -13,6 +14,7 @@ interface LibraryViewProps {
 }
 
 export function LibraryView({ onOpenSettings }: LibraryViewProps) {
+  const { t } = useI18n();
   const vns = useLibraryStore((s) => s.vns);
   const filter = useLibraryStore((s) => s.filter);
   const running = useLibraryStore((s) => s.running);
@@ -76,7 +78,7 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
             <span className="flex items-center gap-2 text-amber-soft">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               <span>
-                Sincronizando con Jiten
+                {t("library.syncingBanner")}
                 {libraryRefresh.title ? ` — ${libraryRefresh.title}` : "…"}
               </span>
             </span>
@@ -119,17 +121,15 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
                 <SearchX className="h-6 w-6" />
               </div>
               <h2 className="mt-4 text-base font-semibold text-washi-100">
-                Ninguna Visual Novel coincide con los filtros
+                {t("library.noMatchesTitle")}
               </h2>
-              <p className="mt-1 max-w-sm text-sm text-washi-500">
-                Ajusta la búsqueda o los rangos de dificultad y cobertura para ver el resto de tu biblioteca.
-              </p>
+              <p className="mt-1 max-w-sm text-sm text-washi-500">{t("library.noMatchesDesc")}</p>
               <button
                 type="button"
                 onClick={resetFilters}
                 className="mt-5 rounded-xl border border-white/12 bg-ink-850 px-4 py-2 text-sm font-medium text-washi-100 transition-colors hover:border-amber-accent/50 hover:bg-ink-800"
               >
-                Limpiar filtros
+                {t("library.clearFilters")}
               </button>
             </div>
           ) : (
@@ -141,11 +141,10 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
                 言積み · Kotozumi
               </p>
               <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-washi-100">
-                Tu biblioteca está vacía
+                {t("library.emptyTitle")}
               </h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-washi-500">
-                Agrega tu primera Visual Novel en japonés, vincúlala con Jiten para descargar su carátula,
-                dificultad y cobertura de vocabulario, y lánzala directamente desde aquí.
+                {t("library.emptyDesc")}
               </p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
@@ -154,7 +153,7 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
                   className="flex items-center gap-2 rounded-xl bg-amber-accent px-5 py-2.5 text-sm font-semibold text-ink-950 shadow-md shadow-amber-accent/20 transition-colors hover:bg-amber-soft"
                 >
                   <Plus className="h-4 w-4 stroke-[2.5]" />
-                  <span>Agregar primera VN</span>
+                  <span>{t("library.addFirstVn")}</span>
                 </button>
                 {keyStatus && !keyStatus.configured && (
                   <button
@@ -163,7 +162,7 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
                     className="flex items-center gap-2 rounded-xl border border-white/10 bg-ink-850 px-4 py-2.5 text-sm font-medium text-washi-300 transition-colors hover:border-white/20 hover:text-washi-100"
                   >
                     <Settings className="h-4 w-4 text-washi-500" />
-                    <span>Configurar API Key de Jiten</span>
+                    <span>{t("library.configureJitenKey")}</span>
                   </button>
                 )}
               </div>
@@ -193,13 +192,9 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
         open={deletingVn !== null}
         danger
         busy={deletingBusy}
-        title="Eliminar Visual Novel"
-        description={
-          deletingVn
-            ? `Se eliminará «${deletingVn.title}» de Kotozumi junto con su historial de sesiones y carátula local. Los archivos del juego en disco no se tocarán.`
-            : ""
-        }
-        confirmLabel="Eliminar"
+        title={t("library.deleteTitle")}
+        description={deletingVn ? t("library.deleteDesc", { title: deletingVn.title }) : ""}
+        confirmLabel={t("common.delete")}
         onCancel={() => setDeletingVn(null)}
         onConfirm={() => void confirmDelete()}
       />

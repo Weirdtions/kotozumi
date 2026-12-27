@@ -109,6 +109,7 @@ export interface AppSettings {
   defaultWineBinary: string | null;
   defaultWinePrefix: string | null;
   globalLaunchArgs: string | null;
+  uiLanguage: string;
 
   // Phase 2: Texthooker, telemetry & reader preferences
   texthookWsUrl: string;

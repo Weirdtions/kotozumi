@@ -1,4 +1,3 @@
-import { DictionarySettings } from "./DictionarySettings";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Check,
@@ -6,6 +5,7 @@ import {
   Copy,
   Database,
   FolderOpen,
+  Globe,
   KeyRound,
   Loader2,
   PanelRightOpen,
@@ -17,10 +17,13 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { SUPPORTED_LANGUAGES, useI18n, type Language } from "../../i18n";
 import { dialogs, toAppError } from "../../lib/tauri";
 import { useLibraryStore } from "../../store/useLibraryStore";
+import { DictionarySettings } from "./DictionarySettings";
 
 export function SettingsView() {
+  const { language, setLanguage, t } = useI18n();
   const platform = useLibraryStore((s) => s.platform);
   const appInfo = useLibraryStore((s) => s.appInfo);
   const settings = useLibraryStore((s) => s.settings);
@@ -33,6 +36,9 @@ export function SettingsView() {
   const deleteJitenKey = useLibraryStore((s) => s.deleteJitenKey);
   const refreshLibrary = useLibraryStore((s) => s.refreshLibrary);
   const openReaderWindow = useLibraryStore((s) => s.openReaderWindow);
+
+  // Language switcher busy flag
+  const [savingLang, setSavingLang] = useState(false);
 
   // Jiten key form
   const [apiKeyInput, setApiKeyInput] = useState("");
@@ -80,11 +86,24 @@ export function SettingsView() {
     defaultWinePrefix.trim() !== (settings.defaultWinePrefix ?? "") ||
     globalLaunchArgs.trim() !== (settings.globalLaunchArgs ?? "");
 
+  const handleSelectLanguage = async (nextLang: Language) => {
+    if (nextLang === language || savingLang) return;
+    setLanguage(nextLang);
+    setSavingLang(true);
+    try {
+      await saveSettings({ ...settings, uiLanguage: nextLang });
+    } catch {
+      setLanguage(settings.uiLanguage);
+    } finally {
+      setSavingLang(false);
+    }
+  };
+
   const handleSaveKey = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = apiKeyInput.trim();
     if (!trimmed) {
-      setKeyError("Introduce tu X-Api-Key de Jiten.");
+      setKeyError(t("settings.jiten.errorEmpty"));
       return;
     }
     setKeyBusy("save");
@@ -127,11 +146,11 @@ export function SettingsView() {
     e.preventDefault();
     setReaderError(null);
     if (!Number.isFinite(parsedAfk) || parsedAfk < 10 || parsedAfk > 3600) {
-      setReaderError("El timeout AFK debe estar entre 10 y 3600 segundos.");
+      setReaderError(t("settings.reader.afkRangeError"));
       return;
     }
     if (!Number.isFinite(parsedDedup) || parsedDedup < 0 || parsedDedup > 10000) {
-      setReaderError("La ventana de deduplicación debe estar entre 0 y 10000 ms.");
+      setReaderError(t("settings.reader.dedupRangeError"));
       return;
     }
     setSavingReader(true);
@@ -166,7 +185,7 @@ export function SettingsView() {
   };
 
   const handlePickDefaultPrefix = async () => {
-    const picked = await dialogs.pickDirectory("Selecciona el WINEPREFIX por defecto");
+    const picked = await dialogs.pickDirectory(t("dialog.pickDefaultWinePrefix"));
     if (picked) setDefaultWinePrefix(picked);
   };
 
@@ -189,16 +208,54 @@ export function SettingsView() {
     <div className="flex h-full flex-col overflow-hidden">
       <header className="shrink-0 border-b border-white/[0.06] bg-ink-900/70 px-6 py-4 backdrop-blur-md">
         <div className="flex items-baseline gap-2">
-          <h1 className="text-lg font-semibold tracking-tight text-washi-100">Ajustes</h1>
-          <span className="text-xs text-washi-500">設定</span>
+          <h1 className="text-lg font-semibold tracking-tight text-washi-100">
+            {t("settings.title")}
+          </h1>
+          {language !== "ja" && <span className="text-xs text-washi-500">設定</span>}
         </div>
-        <p className="mt-0.5 text-xs text-washi-500">
-          Jiten, lector, diccionario, minado, lanzador y almacenamiento local.
-        </p>
+        <p className="mt-0.5 text-xs text-washi-500">{t("settings.subtitle")}</p>
       </header>
 
       <main className="flex-1 overflow-y-auto px-6 py-6">
         <div className="mx-auto max-w-3xl space-y-6 pb-8">
+          {/* 0. Language selector */}
+          <section className="rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-accent/15 text-amber-soft">
+                  <Globe className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-washi-100">
+                    {t("settings.language.title")}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-washi-500">{t("settings.language.desc")}</p>
+                </div>
+              </div>
+
+              <div className="inline-flex rounded-xl border border-white/10 bg-ink-900 p-1">
+                {SUPPORTED_LANGUAGES.map((opt) => {
+                  const active = language === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      disabled={savingLang}
+                      onClick={() => void handleSelectLanguage(opt.code)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+                        active
+                          ? "bg-amber-accent text-ink-950 font-semibold"
+                          : "text-washi-300 hover:bg-white/[0.05] hover:text-washi-100"
+                      }`}
+                    >
+                      {opt.nativeName}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
           {/* 1. Jiten API Key & Sync */}
           <section className="rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -207,10 +264,11 @@ export function SettingsView() {
                   <KeyRound className="h-4 w-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-semibold text-washi-100">Integración con Jiten</h2>
+                  <h2 className="text-sm font-semibold text-washi-100">
+                    {t("settings.jiten.title")}
+                  </h2>
                   <p className="mt-0.5 text-xs text-washi-500">
-                    Autenticación vía <code className="text-washi-300">X-Api-Key</code> guardada
-                    exclusivamente en el llavero seguro del sistema operativo.
+                    {t("settings.jiten.desc", { header: "X-Api-Key" })}
                   </p>
                 </div>
               </div>
@@ -222,22 +280,22 @@ export function SettingsView() {
                     keyStatus.valid === true ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-950/60 px-2.5 py-1 text-xs font-medium text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Conectada ({keyStatus.masked})
+                        {t("settings.jiten.connected", { masked: keyStatus.masked ?? "" })}
                       </span>
                     ) : keyStatus.valid === false ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-950/60 px-2.5 py-1 text-xs font-medium text-rose-300">
                         <XCircle className="h-3.5 w-3.5" />
-                        Inválida ({keyStatus.masked})
+                        {t("settings.jiten.invalid", { masked: keyStatus.masked ?? "" })}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-950/50 px-2.5 py-1 text-xs font-medium text-amber-300">
                         <ShieldCheck className="h-3.5 w-3.5" />
-                        Configurada ({keyStatus.masked})
+                        {t("settings.jiten.configured", { masked: keyStatus.masked ?? "" })}
                       </span>
                     )
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-ink-900 px-2.5 py-1 text-xs text-washi-500">
-                      Sin configurar (modo anónimo)
+                      {t("settings.jiten.anonymous")}
                     </span>
                   )}
                 </div>
@@ -257,8 +315,8 @@ export function SettingsView() {
                   }}
                   placeholder={
                     keyStatus?.configured
-                      ? "Introduce una nueva X-Api-Key (ak_…) para reemplazarla"
-                      : "Pega tu X-Api-Key de jiten.moe (ak_…)"
+                      ? t("settings.jiten.placeholderReplace")
+                      : t("settings.jiten.placeholderNew")
                   }
                   className="min-w-[240px] flex-1 rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 placeholder-washi-500 outline-none focus:border-amber-accent/60"
                 />
@@ -268,7 +326,7 @@ export function SettingsView() {
                   className="flex items-center gap-1.5 rounded-xl bg-amber-accent px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:bg-amber-soft disabled:opacity-45"
                 >
                   {keyBusy === "save" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Guardar y verificar</span>
+                  <span>{t("settings.jiten.saveVerify")}</span>
                 </button>
               </div>
 
@@ -290,7 +348,7 @@ export function SettingsView() {
                     ) : (
                       <ShieldCheck className="h-3.5 w-3.5 text-amber-soft" />
                     )}
-                    <span>Probar conexión</span>
+                    <span>{t("settings.jiten.testConnection")}</span>
                   </button>
 
                   <button
@@ -304,7 +362,7 @@ export function SettingsView() {
                     ) : (
                       <Trash2 className="h-3.5 w-3.5" />
                     )}
-                    <span>Eliminar clave</span>
+                    <span>{t("settings.jiten.deleteKey")}</span>
                   </button>
                 </div>
               )}
@@ -314,11 +372,10 @@ export function SettingsView() {
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
               <div className="max-w-md space-y-0.5">
                 <p className="text-xs font-medium text-washi-100">
-                  Sincronizar coberturas de la biblioteca
+                  {t("settings.jiten.bulkTitle")}
                 </p>
                 <p className="text-[11px] leading-relaxed text-washi-500">
-                  Jiten limita la cuota a 100 decks distintos al día UTC (50 sin clave). Kotozumi guarda todo en
-                  SQLite y solo vuelve a consultar cuando pulsas este botón o refrescas una VN.
+                  {t("settings.jiten.bulkDesc")}
                 </p>
               </div>
               <button
@@ -330,7 +387,9 @@ export function SettingsView() {
                 <RefreshCw
                   className={`h-3.5 w-3.5 text-amber-soft ${libraryRefresh ? "animate-spin" : ""}`}
                 />
-                <span>{libraryRefresh ? "Sincronizando…" : "Refrescar toda la biblioteca"}</span>
+                <span>
+                  {libraryRefresh ? t("settings.jiten.syncing") : t("settings.jiten.refreshAll")}
+                </span>
               </button>
             </div>
 
@@ -338,7 +397,7 @@ export function SettingsView() {
               <div className="mt-3 rounded-xl border border-amber-accent/25 bg-ink-900/80 p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="truncate text-amber-soft">
-                    {libraryRefresh.title ?? "Iniciando sincronización…"}
+                    {libraryRefresh.title ?? t("settings.jiten.startingSync")}
                   </span>
                   {libraryRefresh.total > 0 && (
                     <span className="font-mono tabular-nums text-washi-300">
@@ -364,10 +423,11 @@ export function SettingsView() {
                   <Radio className="h-4 w-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-semibold text-washi-100">Texthooker y Lectura</h2>
+                  <h2 className="text-sm font-semibold text-washi-100">
+                    {t("settings.reader.title")}
+                  </h2>
                   <p className="mt-0.5 text-xs text-washi-500">
-                    Conexión WebSocket para LunaTranslator / Textractor, detección AFK y ventana{" "}
-                    <code className="text-washi-300">Kotozumi Reader</code>.
+                    {t("settings.reader.desc", { window: "Kotozumi Reader" })}
                   </p>
                 </div>
               </div>
@@ -378,14 +438,14 @@ export function SettingsView() {
                 className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/12 bg-ink-900 px-3 py-1.5 text-xs font-medium text-washi-100 transition-colors hover:border-amber-accent/50 hover:bg-ink-800"
               >
                 <PanelRightOpen className="h-3.5 w-3.5 text-amber-soft" />
-                <span>Abrir Reader</span>
+                <span>{t("sidebar.openReader")}</span>
               </button>
             </div>
 
             <form onSubmit={handleSaveReader} className="mt-4 space-y-4">
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-washi-300">
-                  URL del servidor WebSocket
+                  {t("settings.reader.wsUrl")}
                 </label>
                 <input
                   type="text"
@@ -397,15 +457,13 @@ export function SettingsView() {
                   placeholder="ws://127.0.0.1:2333"
                   className="w-full rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 placeholder-washi-500 outline-none focus:border-amber-accent/60"
                 />
-                <p className="text-[11px] text-washi-500">
-                  Al guardar una nueva URL, el cliente reconecta en caliente automáticamente si está activo.
-                </p>
+                <p className="text-[11px] text-washi-500">{t("settings.reader.wsUrlHint")}</p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium text-washi-300">
-                    Timeout AFK (segundos)
+                    {t("settings.reader.afkLabel")}
                   </label>
                   <input
                     type="number"
@@ -418,14 +476,12 @@ export function SettingsView() {
                     }}
                     className="w-full rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 outline-none focus:border-amber-accent/60"
                   />
-                  <p className="text-[11px] text-washi-500">
-                    Si pasan más segundos sin texto, se pausa el reloj y no se suma tiempo muerto.
-                  </p>
+                  <p className="text-[11px] text-washi-500">{t("settings.reader.afkHint")}</p>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium text-washi-300">
-                    Ventana de deduplicación (ms)
+                    {t("settings.reader.dedupLabel")}
                   </label>
                   <input
                     type="number"
@@ -439,9 +495,7 @@ export function SettingsView() {
                     }}
                     className="w-full rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 outline-none focus:border-amber-accent/60"
                   />
-                  <p className="text-[11px] text-washi-500">
-                    Descarta ráfagas duplicadas recibidas dentro de este margen (por defecto 200 ms).
-                  </p>
+                  <p className="text-[11px] text-washi-500">{t("settings.reader.dedupHint")}</p>
                 </div>
               </div>
 
@@ -454,11 +508,10 @@ export function SettingsView() {
                 />
                 <span className="space-y-0.5">
                   <span className="block text-xs font-medium text-washi-100">
-                    Abrir Kotozumi Reader automáticamente al lanzar una VN
+                    {t("settings.reader.autoOpenTitle")}
                   </span>
                   <span className="block text-[11px] text-washi-500">
-                    Muestra la ventana lateral (título <code className="text-washi-300">Kotozumi Reader</code>, ideal
-                    para windowrules en Hyprland) y conecta el WebSocket al iniciar el juego.
+                    {t("settings.reader.autoOpenDesc", { window: "Kotozumi Reader" })}
                   </span>
                 </span>
               </label>
@@ -472,7 +525,7 @@ export function SettingsView() {
                   className="flex items-center gap-1.5 rounded-xl bg-amber-accent px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:bg-amber-soft disabled:opacity-40"
                 >
                   {savingReader && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Guardar ajustes de lectura</span>
+                  <span>{t("settings.reader.save")}</span>
                 </button>
               </div>
             </form>
@@ -488,12 +541,14 @@ export function SettingsView() {
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-washi-100">
-                  {isLinuxCompat ? "Lanzador y Wine / Proton (Linux)" : "Lanzador"}
+                  {isLinuxCompat
+                    ? t("settings.launcher.titleLinux")
+                    : t("settings.launcher.titleNative")}
                 </h2>
                 <p className="mt-0.5 text-xs text-washi-500">
                   {isLinuxCompat
-                    ? "Valores por defecto para ejecutar Visual Novels de Windows en Linux. Cada VN puede sobrescribirlos."
-                    : "Opciones globales aplicadas al iniciar cualquier Visual Novel."}
+                    ? t("settings.launcher.descLinux")
+                    : t("settings.launcher.descNative")}
                 </p>
               </div>
             </div>
@@ -503,7 +558,7 @@ export function SettingsView() {
                 <>
                   <div className="space-y-1.5">
                     <label className="block text-xs font-medium text-washi-300">
-                      Runner por defecto (Wine / Proton / umu-run)
+                      {t("settings.launcher.defaultRunner")}
                     </label>
                     <input
                       type="text"
@@ -527,7 +582,7 @@ export function SettingsView() {
                             }`}
                           >
                             {runner.label}
-                            {!runner.available && " (no detectado)"}
+                            {!runner.available && t("settings.launcher.notDetected")}
                           </button>
                         ))}
                       </div>
@@ -536,14 +591,14 @@ export function SettingsView() {
 
                   <div className="space-y-1.5">
                     <label className="block text-xs font-medium text-washi-300">
-                      WINEPREFIX por defecto (opcional)
+                      {t("settings.launcher.defaultPrefix")}
                     </label>
                     <div className="flex gap-2">
                       <input
                         type="text"
                         value={defaultWinePrefix}
                         onChange={(e) => setDefaultWinePrefix(e.target.value)}
-                        placeholder="Vacío para usar el prefijo predeterminado del sistema (~/.wine)"
+                        placeholder={t("settings.launcher.defaultPrefixPlaceholder")}
                         className="min-w-0 flex-1 rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 placeholder-washi-500 outline-none focus:border-amber-accent/60"
                       />
                       <button
@@ -552,12 +607,14 @@ export function SettingsView() {
                         className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/12 bg-ink-900 px-3 py-2 text-xs text-washi-300 transition-colors hover:border-white/25 hover:text-washi-100"
                       >
                         <FolderOpen className="h-3.5 w-3.5" />
-                        <span>Elegir carpeta</span>
+                        <span>{t("settings.launcher.chooseFolder")}</span>
                       </button>
                     </div>
                     <p className="text-[11px] text-washi-500">
-                      Se exportan automáticamente <code className="text-washi-300">LANG=ja_JP.UTF-8</code> y{" "}
-                      <code className="text-washi-300">LC_ALL=ja_JP.UTF-8</code> para compatibilidad con Shift-JIS.
+                      {t("settings.launcher.localeNote", {
+                        lang: "LANG=ja_JP.UTF-8",
+                        lcAll: "LC_ALL=ja_JP.UTF-8",
+                      })}
                     </p>
                   </div>
                 </>
@@ -565,13 +622,13 @@ export function SettingsView() {
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-washi-300">
-                  Argumentos globales de lanzamiento (opcional)
+                  {t("settings.launcher.globalArgs")}
                 </label>
                 <input
                   type="text"
                   value={globalLaunchArgs}
                   onChange={(e) => setGlobalLaunchArgs(e.target.value)}
-                  placeholder="Se añaden después de los argumentos específicos de cada juego"
+                  placeholder={t("settings.launcher.globalArgsPlaceholder")}
                   className="w-full rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 placeholder-washi-500 outline-none focus:border-amber-accent/60"
                 />
               </div>
@@ -583,7 +640,7 @@ export function SettingsView() {
                   className="flex items-center gap-1.5 rounded-xl bg-amber-accent px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:bg-amber-soft disabled:opacity-40"
                 >
                   {savingPrefs && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Guardar preferencias</span>
+                  <span>{t("settings.launcher.save")}</span>
                 </button>
               </div>
             </form>
@@ -596,10 +653,11 @@ export function SettingsView() {
                 <Database className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-sm font-semibold text-washi-100">Base de datos y archivos locales</h2>
+                <h2 className="text-sm font-semibold text-washi-100">
+                  {t("settings.storage.title")}
+                </h2>
                 <p className="mt-0.5 text-xs text-washi-500">
-                  SQLite en modo <code className="text-washi-300">WAL</code> con{" "}
-                  <code className="text-washi-300">foreign_keys = ON</code> y caché local de carátulas.
+                  {t("settings.storage.desc", { wal: "WAL", fk: "foreign_keys = ON" })}
                 </p>
               </div>
             </div>
@@ -607,8 +665,8 @@ export function SettingsView() {
             {appInfo && (
               <div className="mt-4 space-y-2.5">
                 {[
-                  { label: "Base de datos SQLite", path: appInfo.paths.dbPath },
-                  { label: "Caché de carátulas", path: appInfo.paths.coversDir },
+                  { label: t("settings.storage.dbLabel"), path: appInfo.paths.dbPath },
+                  { label: t("settings.storage.coversLabel"), path: appInfo.paths.coversDir },
                 ].map((row) => (
                   <div
                     key={row.label}
@@ -623,18 +681,18 @@ export function SettingsView() {
                     <button
                       type="button"
                       onClick={() => void copyToClipboard(row.path)}
-                      title="Copiar ruta"
+                      title={t("settings.storage.copyPath")}
                       className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-ink-850 px-2.5 py-1.5 text-[11px] text-washi-300 transition-colors hover:border-white/25 hover:text-washi-100"
                     >
                       {copiedPath === row.path ? (
                         <>
                           <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          <span className="text-emerald-300">Copiada</span>
+                          <span className="text-emerald-300">{t("common.copied")}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="h-3.5 w-3.5" />
-                          <span>Copiar</span>
+                          <span>{t("common.copy")}</span>
                         </>
                       )}
                     </button>

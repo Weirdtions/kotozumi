@@ -7,9 +7,11 @@ import {
   type MouseEvent,
 } from "react";
 import { ChevronDown, ChevronUp, Copy, Pin, X } from "lucide-react";
-import type { ReaderLine } from "./useReaderStore";
+
+import { useI18n, type TranslationKey } from "../../i18n";
 import { dictionary, mining, toAppError } from "../../lib/tauri";
 import type { DictionaryMatch, KnownState } from "../../types/models";
+import type { ReaderLine } from "./useReaderStore";
 
 type Hit = {
   key: string;
@@ -23,12 +25,13 @@ type Result = Hit & {
   index: number;
   pinned: boolean;
 };
-const labels = {
-  new: "Nueva",
-  young: "Aprendiendo",
-  mature: "Conocida",
-  mastered: "Conocida",
-  blacklisted: "Ignorada",
+
+const STATE_LABEL_KEYS: Record<KnownState, TranslationKey> = {
+  new: "dict.state.new",
+  young: "dict.state.young",
+  mature: "dict.state.mature",
+  mastered: "dict.state.mastered",
+  blacklisted: "dict.state.blacklisted",
 };
 
 // DOM caret offsets are UTF-16 boundaries. Verify both adjacent glyphs since
@@ -80,6 +83,7 @@ function glyph(
 }
 
 export function useDictionary(lines: ReaderLine[]) {
+  const { t } = useI18n();
   const [miningBusy, setMiningBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const lock = useRef(false);
@@ -193,7 +197,7 @@ export function useDictionary(lines: ReaderLine[]) {
     if (!result || !entry || lock.current) return;
     const line = lines.find((l) => l.key === result.key);
     if (!line) {
-      setError("La línea ya no está disponible");
+      setError(t("dict.lineUnavailable"));
       return;
     }
     lock.current = true;
@@ -216,8 +220,8 @@ export function useDictionary(lines: ReaderLine[]) {
         .join(" ");
       setNotice(
         [
-          entry.expression + " · Minada ✓",
-          media || "Solo texto",
+          `${entry.expression} · ${t("dict.minedBadge")}`,
+          media || t("dict.textOnly"),
           ...mined.warnings,
         ].join(" · "),
       );
@@ -227,7 +231,7 @@ export function useDictionary(lines: ReaderLine[]) {
       lock.current = false;
       setMiningBusy(false);
     }
-  }, [lines, result, entry]);
+  }, [lines, result, entry, t]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (
@@ -293,6 +297,7 @@ export function useDictionary(lines: ReaderLine[]) {
         {popup}
         {notice && (
           <button
+            type="button"
             role="status"
             className="fixed bottom-4 left-3 right-3 z-[70] rounded-xl border border-amber-accent/30 bg-ink-900 p-3 text-xs text-amber-soft shadow-xl"
             onClick={() => setNotice("")}
@@ -308,6 +313,7 @@ export function useDictionary(lines: ReaderLine[]) {
 }
 
 function Rank({ label, rank }: { label: string; rank: number | null }) {
+  const { locale } = useI18n();
   if (!rank) return null;
   const tier =
     rank <= 5000
@@ -317,7 +323,7 @@ function Rank({ label, rank }: { label: string; rank: number | null }) {
         : "text-washi-300";
   return (
     <span className={`rounded bg-white/5 px-2 py-1 ${tier}`}>
-      {label} #{rank.toLocaleString()}
+      {label} #{rank.toLocaleString(locale)}
     </span>
   );
 }
@@ -343,6 +349,7 @@ function DictionaryPopup({
   enter: () => void;
   mark: (state: KnownState) => void;
 }) {
+  const { t } = useI18n();
   const panel = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState("");
   useLayoutEffect(() => {
@@ -371,21 +378,22 @@ function DictionaryPopup({
       ref={panel}
       data-dictionary-popup
       role="dialog"
-      aria-label="Diccionario"
+      aria-label={t("dict.dialogAria")}
       onMouseEnter={enter}
       className="fixed z-50 max-h-[min(62vh,480px)] w-[min(370px,calc(100vw-16px))] overflow-y-auto rounded-2xl border border-amber-accent/30 bg-ink-900 p-4 text-xs text-washi-300 shadow-2xl shadow-black/70 [&_button]:rounded-md [&_button]:p-1.5 [&_button:hover]:bg-white/10"
     >
       <div className="flex items-center gap-1">
-        <button title="Entrada anterior" onClick={() => navigate(-1)}>
+        <button type="button" title={t("dict.prevEntry")} onClick={() => navigate(-1)}>
           <ChevronUp size={15} />
         </button>
         {result.index + 1} / {result.matches.length}
-        <button title="Entrada siguiente" onClick={() => navigate(1)}>
+        <button type="button" title={t("dict.nextEntry")} onClick={() => navigate(1)}>
           <ChevronDown size={15} />
         </button>
         <button
+          type="button"
           className="ml-auto"
-          title="Fijar"
+          title={t("dict.pin")}
           aria-pressed={result.pinned}
           onClick={pin}
         >
@@ -394,7 +402,7 @@ function DictionaryPopup({
             className={result.pinned ? "fill-amber-soft text-amber-soft" : ""}
           />
         </button>
-        <button title="Cerrar (Esc)" onClick={close}>
+        <button type="button" title={t("dict.closeEsc")} onClick={close}>
           <X size={16} />
         </button>
       </div>
@@ -413,7 +421,7 @@ function DictionaryPopup({
         <Rank label="VN" rank={entry.jitenVnRank} />
         <Rank label="Global" rank={entry.jitenGlobalRank} />
         <span className="rounded bg-amber-accent/10 px-2 py-1 text-amber-soft">
-          {labels[entry.knownState]}
+          {t(STATE_LABEL_KEYS[entry.knownState])}
         </span>
       </div>
       <p className="text-washi-500">{entry.posTags.join(" · ")}</p>
@@ -427,34 +435,37 @@ function DictionaryPopup({
       </ol>
       <div className="flex flex-wrap items-center gap-1 border-t border-white/10 pt-2">
         <button
+          type="button"
           className="text-amber-soft"
           onClick={() => mark(known ? "new" : "mastered")}
         >
-          {known ? "Marcar nueva" : "Conocida"}
+          {known ? t("dict.markNew") : t("dict.markKnown")}
         </button>
-        <button onClick={() => mark(ignored ? "new" : "blacklisted")}>
-          {ignored ? "Restaurar" : "Ignorar"}
+        <button type="button" onClick={() => mark(ignored ? "new" : "blacklisted")}>
+          {ignored ? t("dict.restore") : t("dict.ignore")}
         </button>
         <button
-          title="Copiar palabra"
+          type="button"
+          title={t("dict.copyWord")}
           onClick={() =>
             void navigator.clipboard.writeText(entry.expression).then(
-              () => setCopied("Copiada"),
-              () => setCopied("Error al copiar"),
+              () => setCopied(t("common.copied")),
+              () => setCopied(t("common.copyFailed")),
             )
           }
         >
           {copied || <Copy size={14} />}
         </button>
         <button
+          type="button"
           disabled={busy}
-          title="Minar a Anki (M)"
+          title={t("dict.mineTip")}
           className="bg-amber-accent/15 text-amber-soft disabled:opacity-60"
           onClick={mine}
         >
-          {busy ? "Minando…" : "Minar a Anki · M"}
+          {busy ? t("dict.mining") : t("dict.mineAction")}
         </button>
-        {entry.inAnki && <small className="text-washi-500">Ya en Anki</small>}
+        {entry.inAnki && <small className="text-washi-500">{t("dict.inAnki")}</small>}
       </div>
     </div>
   );

@@ -640,6 +640,11 @@ impl Repository {
             default_wine_binary: self.get_setting(AppSettings::KEY_WINE_BINARY).await?,
             default_wine_prefix: self.get_setting(AppSettings::KEY_WINE_PREFIX).await?,
             global_launch_args: self.get_setting(AppSettings::KEY_GLOBAL_ARGS).await?,
+            ui_language: self
+                .get_setting(AppSettings::KEY_UI_LANGUAGE)
+                .await?
+                .map(|s| normalize_ui_language(&s))
+                .unwrap_or(defaults.ui_language),
             texthook_ws_url: self
                 .get_setting(AppSettings::KEY_TEXTHOOK_WS_URL)
                 .await?
@@ -681,6 +686,7 @@ impl Repository {
 
     /// Persists settings; blank / `None` optional strings delete their key.
     pub async fn save_settings(&self, settings: &AppSettings) -> AppResult<AppSettings> {
+        let ui_language = normalize_ui_language(&settings.ui_language);
         let ws_url = settings.texthook_ws_url.trim().to_owned();
         let ws_url = if ws_url.is_empty() {
             AppSettings::default().texthook_ws_url
@@ -698,7 +704,7 @@ impl Repository {
             font_family
         };
 
-        let entries: [(&str, Option<String>); 11] = [
+        let entries: [(&str, Option<String>); 12] = [
             (
                 AppSettings::KEY_WINE_BINARY,
                 settings.default_wine_binary.clone(),
@@ -711,6 +717,7 @@ impl Repository {
                 AppSettings::KEY_GLOBAL_ARGS,
                 settings.global_launch_args.clone(),
             ),
+            (AppSettings::KEY_UI_LANGUAGE, Some(ui_language)),
             (AppSettings::KEY_TEXTHOOK_WS_URL, Some(ws_url)),
             (
                 AppSettings::KEY_TEXTHOOK_DEDUP_MS,
@@ -812,6 +819,14 @@ fn compute_streaks(active_days: &BTreeSet<NaiveDate>, today: NaiveDate) -> (u32,
     }
 
     (current, longest)
+}
+
+fn normalize_ui_language(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "es" => "es".to_owned(),
+        "ja" => "ja".to_owned(),
+        _ => "en".to_owned(),
+    }
 }
 
 fn escape_like(term: &str) -> String {
@@ -1299,6 +1314,7 @@ mod tests {
                 default_wine_binary: Some(" umu-run ".into()),
                 default_wine_prefix: Some("".into()),
                 global_launch_args: None,
+                ui_language: "ja".into(),
                 texthook_ws_url: "ws://127.0.0.1:6677".into(),
                 texthook_dedup_ms: 350,
                 afk_timeout_secs: 90,
@@ -1312,6 +1328,7 @@ mod tests {
             .unwrap();
         assert_eq!(saved.default_wine_binary.as_deref(), Some("umu-run"));
         assert_eq!(saved.default_wine_prefix, None);
+        assert_eq!(saved.ui_language, "ja");
         assert_eq!(saved.texthook_ws_url, "ws://127.0.0.1:6677");
         assert_eq!(saved.texthook_dedup_ms, 350);
         assert_eq!(saved.afk_timeout_secs, 90);

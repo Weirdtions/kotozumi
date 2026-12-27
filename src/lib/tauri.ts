@@ -3,6 +3,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { open } from "@tauri-apps/plugin-dialog";
+import { translate } from "../i18n";
 
 import type {
   AppError,
@@ -150,6 +151,10 @@ export const events = {
     cb: (e: TelemetrySnapshot) => void,
   ): Promise<UnlistenFn> =>
     listen<TelemetrySnapshot>("telemetry-updated", (e) => cb(e.payload)),
+  onSettingsUpdated: (
+    cb: (e: AppSettings) => void,
+  ): Promise<UnlistenFn> =>
+    listen<AppSettings>("settings-updated", (e) => cb(e.payload)),
 } as const;
 
 export const dialogs = {
@@ -158,15 +163,20 @@ export const dialogs = {
     const result = await open({
       multiple: false,
       directory: false,
-      title: "Selecciona el ejecutable de la VN",
+      title: translate("dialog.pickExecutableTitle"),
       filters: windowsOnly
-        ? [{ name: "Ejecutable de Windows", extensions: ["exe", "bat", "lnk"] }]
+        ? [
+            {
+              name: translate("dialog.filterWindowsExe"),
+              extensions: ["exe", "bat", "lnk"],
+            },
+          ]
         : [
             {
-              name: "Ejecutable",
+              name: translate("dialog.filterExecutable"),
               extensions: ["exe", "bat", "lnk", "sh", "AppImage", "x86_64"],
             },
-            { name: "Todos los archivos", extensions: ["*"] },
+            { name: translate("dialog.filterAllFiles"), extensions: ["*"] },
           ],
     });
     return typeof result === "string" ? result : null;
@@ -202,8 +212,11 @@ export const dictionary = {
       directory: false,
       filters: [
         frequency
-          ? { name: "Frecuencias", extensions: ["csv", "zip"] }
-          : { name: "Yomitan", extensions: ["zip"] },
+          ? {
+              name: translate("dialog.filterFrequencies"),
+              extensions: ["csv", "zip"],
+            }
+          : { name: translate("dialog.filterYomitan"), extensions: ["zip"] },
       ],
     }),
   install: (path: string) => call<number>("import_dictionary", { path }),

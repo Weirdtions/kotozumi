@@ -1,25 +1,29 @@
 import { useEffect, useState } from "react";
-import { Layers, Camera, AudioLines, Loader2 } from "lucide-react";
+import { AudioLines, Camera, Layers, Loader2 } from "lucide-react";
+
+import { useI18n, type TranslationKey } from "../../i18n";
 import { dictionary, mining, toAppError } from "../../lib/tauri";
 import type {
-  MiningSettings as Config,
   DictionaryPreferences,
   MediaPreview,
+  MiningSettings as Config,
 } from "../../types/models";
 
-const names = {
-  word: "Palabra",
-  reading: "Lectura",
-  sentence: "Oración",
-  meaning: "Definiciones",
-  frequency: "Frecuencia",
-  picture: "Imagen",
-  audio: "Audio",
+const FIELD_KEYS: Record<keyof Config["fields"], TranslationKey> = {
+  word: "settings.mining.field.word",
+  reading: "settings.mining.field.reading",
+  sentence: "settings.mining.field.sentence",
+  meaning: "settings.mining.field.meaning",
+  frequency: "settings.mining.field.frequency",
+  picture: "settings.mining.field.picture",
+  audio: "settings.mining.field.audio",
 };
+
 const input =
   "mt-1 block w-full min-w-0 rounded-lg border border-white/10 bg-ink-950 px-3 py-2 text-sm text-washi-100 focus:border-amber-accent/60";
 const button =
   "rounded-xl border border-white/10 bg-ink-800 px-3 py-2 text-xs font-medium text-washi-100 hover:border-amber-accent/50 disabled:opacity-50";
+
 type Numeric =
   | "imageMaxWidth"
   | "imageQuality"
@@ -28,7 +32,12 @@ type Numeric =
   | "postPadMs"
   | "maxDurationMs";
 type Toggle =
-  "allowDuplicates" | "highlight" | "image" | "audio" | "monitor" | "fallback";
+  | "allowDuplicates"
+  | "highlight"
+  | "image"
+  | "audio"
+  | "monitor"
+  | "fallback";
 
 export function MiningSettings({
   prefs,
@@ -41,6 +50,7 @@ export function MiningSettings({
   models: Record<string, string[]>;
   reloadLists: (d: string[], m: Record<string, string[]>) => void;
 }) {
+  const { t } = useI18n();
   const [cfg, setCfg] = useState<Config>();
   const [opus, setOpus] = useState<boolean>();
   const [preview, setPreview] = useState<MediaPreview>();
@@ -54,7 +64,7 @@ export function MiningSettings({
       .then(setOpus)
       .catch(() => setOpus(false));
   }, []);
-  if (!cfg) return <p>{message || "Cargando minado…"}</p>;
+  if (!cfg) return <p>{message || t("settings.mining.loading")}</p>;
   const update = (patch: Partial<Config>) => {
     setCfg({ ...cfg, ...patch });
     setMessage("");
@@ -101,6 +111,9 @@ export function MiningSettings({
         {v}
       </option>
     ));
+
+  const fieldKeys = Object.keys(FIELD_KEYS) as Array<keyof Config["fields"]>;
+
   return (
     <fieldset
       disabled={busy}
@@ -109,9 +122,10 @@ export function MiningSettings({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-washi-100">
           <Layers size={18} className="text-amber-soft" />
-          Minado a Anki · Tarjeta y medios
+          {t("settings.mining.title")}
         </h2>
         <button
+          type="button"
           className={button}
           onClick={() =>
             void run(async () => {
@@ -123,47 +137,44 @@ export function MiningSettings({
             })
           }
         >
-          Cargar mazos y tipos
+          {t("settings.mining.loadLists")}
         </button>
       </div>
-      <p>
-        Usa la URL de AnkiConnect configurada arriba. En el lector, pulsa M
-        sobre la entrada elegida para crear la nota.
-      </p>
+      <p>{t("settings.mining.desc")}</p>
       <div className="grid grid-cols-2 gap-3">
         <label>
-          Mazo destino
+          {t("settings.mining.deck")}
           <select
             className={input}
             value={cfg.deck}
             onChange={(e) => update({ deck: e.target.value })}
           >
-            <option value="">Selecciona un mazo</option>
+            <option value="">{t("settings.mining.selectDeck")}</option>
             {list(decks, cfg.deck)}
           </select>
         </label>
         <label>
-          Tipo de nota
+          {t("settings.mining.model")}
           <select
             className={input}
             value={cfg.model}
             onChange={(e) => {
               const model = e.target.value;
               const fields = { ...cfg.fields };
-              for (const k of Object.keys(names) as (keyof typeof names)[])
+              for (const k of fieldKeys)
                 if (!models[model]?.includes(fields[k])) fields[k] = "";
               update({ model, fields });
             }}
           >
-            <option value="">Selecciona un tipo</option>
+            <option value="">{t("settings.mining.selectModel")}</option>
             {list(Object.keys(models), cfg.model)}
           </select>
         </label>
       </div>
       <div className="grid grid-cols-2 gap-3 rounded-xl bg-ink-900/80 p-3 sm:grid-cols-3">
-        {(Object.keys(names) as (keyof typeof names)[]).map((key) => (
+        {fieldKeys.map((key) => (
           <label key={key} className="min-w-0">
-            {names[key]}
+            {t(FIELD_KEYS[key])}
             <select
               className={input}
               disabled={!cfg.model}
@@ -172,14 +183,14 @@ export function MiningSettings({
                 update({ fields: { ...cfg.fields, [key]: e.target.value } })
               }
             >
-              <option value="">Sin asignar</option>
+              <option value="">{t("settings.mining.unassigned")}</option>
               {list(models[cfg.model] ?? [], cfg.fields[key])}
             </select>
           </label>
         ))}
       </div>
       <label className="block">
-        Etiquetas separadas por espacios · se añade el título de la VN
+        {t("settings.mining.tags")}
         <input
           className={input}
           value={cfg.tags.join(" ")}
@@ -187,92 +198,83 @@ export function MiningSettings({
         />
       </label>
       <div className="flex flex-wrap gap-4">
-        {toggle("highlight", "Resaltar palabra en la oración")}
-        {toggle("allowDuplicates", "Permitir duplicados")}
+        {toggle("highlight", t("settings.mining.highlight"))}
+        {toggle("allowDuplicates", t("settings.mining.allowDuplicates"))}
       </div>
       <div className="space-y-3 border-t border-white/10 pt-4">
         <h3 className="flex items-center gap-2 font-semibold text-washi-100">
           <Camera size={15} />
-          {toggle("image", "Adjuntar captura JPEG")}
+          {toggle("image", t("settings.mining.attachImage"))}
         </h3>
         <div className="grid grid-cols-2 gap-3">
-          {number("imageMaxWidth", "Ancho máximo (px)", 160, 4096)}
-          {number("imageQuality", "Calidad (1–100)", 1, 100)}
+          {number("imageMaxWidth", t("settings.mining.maxWidth"), 160, 4096)}
+          {number("imageQuality", t("settings.mining.quality"), 1, 100)}
         </div>
         <label className="block">
-          Título de ventana opcional
+          {t("settings.mining.windowTitle")}
           <input
             className={input}
             value={cfg.windowTitle}
-            placeholder="Detectar por proceso o título de VN"
+            placeholder={t("settings.mining.windowTitlePlaceholder")}
             onChange={(e) => update({ windowTitle: e.target.value })}
           />
         </label>
-        {toggle(
-          "fallback",
-          "Si no hay coincidencia, usar la última ventana enfocada fuera de Kotozumi",
-        )}
-        <p className="text-washi-500">
-          En Hyprland se captura la región visible. Mantén la VN descubierta
-          para evitar incluir otras ventanas.
-        </p>
+        {toggle("fallback", t("settings.mining.fallbackWindow"))}
+        <p className="text-washi-500">{t("settings.mining.hyprlandNote")}</p>
       </div>
       <div className="space-y-3 border-t border-white/10 pt-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-washi-100">
             <AudioLines size={15} />
-            {toggle("audio", "Grabar durante la sesión y adjuntar audio")}
+            {toggle("audio", t("settings.mining.attachAudio"))}
           </h3>
           <span className="rounded bg-white/5 px-2 py-1 text-amber-soft">
             {opus === undefined
-              ? "Detectando…"
+              ? t("common.detecting")
               : opus
                 ? "FFmpeg · Opus 48 kb/s"
                 : "WAV · PCM"}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {number("audioBufferSecs", "Búfer (s)", 1, 120)}
+          {number("audioBufferSecs", t("settings.mining.bufferSecs"), 1, 120)}
           <label>
-            Canales
+            {t("settings.mining.channels")}
             <select
               className={input}
               value={cfg.channels}
               onChange={(e) => update({ channels: Number(e.target.value) })}
             >
-              <option value={1}>Mono</option>
-              <option value={2}>Estéreo</option>
+              <option value={1}>{t("settings.mining.mono")}</option>
+              <option value={2}>{t("settings.mining.stereo")}</option>
             </select>
           </label>
-          {number("maxDurationMs", "Clip máximo (ms)", 100, 120000)}
-          {number("prePadMs", "Margen previo (ms)", 0, 5000)}
-          {number("postPadMs", "Margen final (ms)", 0, 5000)}
+          {number("maxDurationMs", t("settings.mining.maxClip"), 100, 120000)}
+          {number("prePadMs", t("settings.mining.prePad"), 0, 5000)}
+          {number("postPadMs", t("settings.mining.postPad"), 0, 5000)}
         </div>
-        {toggle(
-          "monitor",
-          "Si falla el aislamiento, permitir audio de todo el sistema",
-        )}
+        {toggle("monitor", t("settings.mining.allowMonitor"))}
       </div>
       {((cfg.image && !cfg.fields.picture) ||
         (cfg.audio && !cfg.fields.audio)) && (
-        <p className="text-amber-soft">
-          Los adjuntos sin campo asignado se omitirán.
-        </p>
+        <p className="text-amber-soft">{t("settings.mining.unmappedWarning")}</p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           className="rounded-xl bg-amber-accent px-4 py-2 font-semibold text-ink-950"
           onClick={() =>
             void run(async () => {
               await dictionary.save(prefs);
               await mining.save({ ...cfg, tags: cfg.tags.filter(Boolean) });
-              setMessage("Configuración de minado guardada.");
+              setMessage(t("settings.mining.saved"));
             })
           }
         >
-          Guardar minado
+          {t("settings.mining.save")}
         </button>
         <button
+          type="button"
           className={button}
           onClick={() =>
             void run(async () => {
@@ -281,7 +283,7 @@ export function MiningSettings({
             })
           }
         >
-          Probar captura y audio
+          {t("settings.mining.testMedia")}
         </button>
         {busy && <Loader2 size={16} className="animate-spin" />}
       </div>
@@ -295,7 +297,7 @@ export function MiningSettings({
           {preview.thumbnail && (
             <img
               className="mx-auto max-h-52 rounded-lg"
-              alt="Captura de prueba de la ventana"
+              alt={t("settings.mining.previewAlt")}
               src={"data:image/jpeg;base64," + preview.thumbnail}
             />
           )}
@@ -303,13 +305,12 @@ export function MiningSettings({
             <p className="text-amber-soft">{preview.warning}</p>
           )}
           <p>
-            Audio ·{" "}
-            {preview.probeSource || preview.status.source || "En espera"} ·{" "}
-            {(preview.durationMs / 1000).toFixed(2)} s
+            {t("settings.mining.previewAudio", {
+              source: preview.probeSource || preview.status.source || t("capture.standby"),
+              secs: (preview.durationMs / 1000).toFixed(2),
+            })}
           </p>
-          <p className="text-washi-500">
-            Vista previa local. No se envió nada a Anki.
-          </p>
+          <p className="text-washi-500">{t("settings.mining.previewNote")}</p>
         </div>
       )}
     </fieldset>

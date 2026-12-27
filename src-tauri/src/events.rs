@@ -8,6 +8,7 @@ pub const JITEN_REFRESH_PROGRESS: &str = "jiten-refresh-progress";
 pub const TEXTHOOK_STATUS_CHANGED: &str = "texthook-status-changed";
 pub const READER_LINE_RECEIVED: &str = "reader-line-received";
 pub const TELEMETRY_UPDATED: &str = "telemetry-updated";
+pub const SETTINGS_UPDATED: &str = "settings-updated";
 
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]

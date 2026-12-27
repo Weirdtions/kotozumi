@@ -1,6 +1,7 @@
 import { BookOpen, Clock, Gauge, Hourglass } from "lucide-react";
 
 import { CoverArtwork } from "../../components/CoverArtwork";
+import { useI18n } from "../../i18n";
 import {
   formatCharCount,
   formatCompactNumber,
@@ -15,14 +16,14 @@ interface VnProgressListProps {
 }
 
 export function VnProgressList({ items }: VnProgressListProps) {
+  const { t } = useI18n();
+
   return (
     <section className="rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-washi-100">Progreso por Visual Novel</h2>
-          <p className="mt-0.5 text-xs text-washi-500">
-            Avance estimado frente al conteo total de caracteres de Jiten y horas restantes a tu ritmo real.
-          </p>
+          <h2 className="text-sm font-semibold text-washi-100">{t("stats.progressTitle")}</h2>
+          <p className="mt-0.5 text-xs text-washi-500">{t("stats.progressSubtitle")}</p>
         </div>
         <span className="rounded-md bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] text-washi-300">
           {items.length}
@@ -32,11 +33,10 @@ export function VnProgressList({ items }: VnProgressListProps) {
       {items.length === 0 ? (
         <div className="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-white/10 py-10 text-center">
           <BookOpen className="h-6 w-6 text-washi-500" />
-          <p className="mt-2.5 text-sm font-medium text-washi-300">Aún no hay sesiones de lectura</p>
-          <p className="mt-1 max-w-sm text-xs text-washi-500">
-            Abre una Visual Novel con Kotozumi Reader conectado a tu texthooker para empezar a medir
-            caracteres, velocidad y progreso.
+          <p className="mt-2.5 text-sm font-medium text-washi-300">
+            {t("stats.progressEmptyTitle")}
           </p>
+          <p className="mt-1 max-w-sm text-xs text-washi-500">{t("stats.progressEmptyDesc")}</p>
         </div>
       ) : (
         <div className="mt-4 divide-y divide-white/[0.05]">
@@ -68,7 +68,7 @@ export function VnProgressList({ items }: VnProgressListProps) {
                       {item.title}
                     </h3>
                     <span className="shrink-0 font-mono text-xs tabular-nums text-washi-300">
-                      {item.progressPct !== null ? `${pct.toFixed(1)}%` : "Sin total Jiten"}
+                      {item.progressPct !== null ? `${pct.toFixed(1)}%` : t("stats.noJitenTotal")}
                     </span>
                   </div>
 
@@ -83,10 +83,12 @@ export function VnProgressList({ items }: VnProgressListProps) {
 
                   <div className="mt-1 flex items-center justify-between text-[11px] text-washi-500">
                     <span className="font-mono tabular-nums">
-                      {formatInt(item.charsRead)} car. leídos
+                      {t("stats.charsRead", { count: formatInt(item.charsRead) })}
                       {jitenCharsLabel ? ` / ${jitenCharsLabel}` : ""}
                     </span>
-                    <span className="font-mono tabular-nums">{formatInt(item.linesRead)} líneas</span>
+                    <span className="font-mono tabular-nums">
+                      {t("stats.linesCount", { count: formatInt(item.linesRead) })}
+                    </span>
                   </div>
                 </div>
 
@@ -95,7 +97,7 @@ export function VnProgressList({ items }: VnProgressListProps) {
                   <div className="w-20 text-right">
                     <div className="flex items-center justify-end gap-1 text-[10px] text-washi-500">
                       <Gauge className="h-3 w-3 text-teal-400/80" />
-                      <span>CPH</span>
+                      <span>{t("stats.colCph")}</span>
                     </div>
                     <p className="mt-0.5 font-mono font-medium tabular-nums text-washi-100">
                       {item.averageCph > 0 ? formatCompactNumber(item.averageCph) : "—"}
@@ -105,24 +107,26 @@ export function VnProgressList({ items }: VnProgressListProps) {
                   <div className="w-20 text-right">
                     <div className="flex items-center justify-end gap-1 text-[10px] text-washi-500">
                       <Clock className="h-3 w-3" />
-                      <span>Activo</span>
+                      <span>{t("stats.colActive")}</span>
                     </div>
                     <p className="mt-0.5 font-mono font-medium tabular-nums text-washi-300">
-                      {item.activeSeconds > 0 ? formatPlaytime(item.activeSeconds) : "0 min"}
+                      {item.activeSeconds > 0
+                        ? formatPlaytime(item.activeSeconds)
+                        : t("hud.zeroMin")}
                     </p>
                   </div>
 
                   <div className="w-20 text-right">
                     <div className="flex items-center justify-end gap-1 text-[10px] text-washi-500">
                       <Hourglass className="h-3 w-3 text-amber-soft/80" />
-                      <span>Restante</span>
+                      <span>{t("stats.colRemaining")}</span>
                     </div>
                     <p
                       className={`mt-0.5 font-mono font-medium tabular-nums ${
                         completed ? "text-emerald-300" : "text-amber-soft"
                       }`}
                     >
-                      {completed ? "Completada" : formatHours(item.estimatedRemainingHours)}
+                      {completed ? t("stats.completed") : formatHours(item.estimatedRemainingHours)}
                     </p>
                   </div>
                 </div>

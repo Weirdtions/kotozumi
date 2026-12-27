@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { DEFAULT_LANGUAGE, useI18nStore } from "../../i18n";
 import { api, toAppError } from "../../lib/tauri";
 import type {
   AppSettings,
@@ -27,6 +28,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   defaultWineBinary: null,
   defaultWinePrefix: null,
   globalLaunchArgs: null,
+  uiLanguage: DEFAULT_LANGUAGE,
   texthookWsUrl: "ws://127.0.0.1:2333",
   texthookDedupMs: 200,
   afkTimeoutSecs: 60,
@@ -96,6 +98,7 @@ interface ReaderState {
     patch: Partial<Pick<AppSettings, "readerFontSize" | "readerLineHeight" | "readerFontFamily">>,
   ) => Promise<void>;
 
+  setSettings: (settings: AppSettings) => void;
   setWsStatus: (status: TexthookStatusEvent) => void;
   setTelemetry: (snapshot: TelemetrySnapshot) => void;
   clearError: () => void;
@@ -122,6 +125,8 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
         api.texthookStatus(),
         api.getTelemetryState(),
       ]);
+
+      useI18nStore.getState().setLanguage(settings.uiLanguage);
 
       const history = await api.listRecentLines(telemetry.vnId, 200);
       set({
@@ -257,6 +262,11 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     } catch (err) {
       set({ errorMessage: toAppError(err).message });
     }
+  },
+
+  setSettings: (settings) => {
+    useI18nStore.getState().setLanguage(settings.uiLanguage);
+    set({ settings });
   },
 
   setWsStatus: (wsStatus) => set({ wsStatus }),

@@ -1,5 +1,6 @@
 import { BarChart3, BookMarked, Cpu, PanelRightOpen, Play, Settings } from "lucide-react";
 
+import { useI18n } from "../i18n";
 import { useLibraryStore } from "../store/useLibraryStore";
 
 export type AppView = "library" | "stats" | "settings";
@@ -10,6 +11,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ activeView, onSelectView }: SidebarProps) {
+  const { language, t } = useI18n();
   const vns = useLibraryStore((s) => s.vns);
   const running = useLibraryStore((s) => s.running);
   const platform = useLibraryStore((s) => s.platform);
@@ -31,20 +33,20 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
   }> = [
     {
       id: "library",
-      label: "Biblioteca",
+      label: t("sidebar.library"),
       jpLabel: "書庫",
       icon: BookMarked,
       badge: vns.length,
     },
     {
       id: "stats",
-      label: "Estadísticas",
+      label: t("sidebar.stats"),
       jpLabel: "統計",
       icon: BarChart3,
     },
     {
       id: "settings",
-      label: "Ajustes",
+      label: t("sidebar.settings"),
       jpLabel: "設定",
       icon: Settings,
       dot: keyStatus !== null && !keyStatus.configured,
@@ -63,7 +65,7 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
             <span className="text-sm font-semibold tracking-tight text-washi-100">Kotozumi</span>
             <span className="text-[11px] font-medium text-amber-soft/90">言積み</span>
           </div>
-          <p className="truncate text-[11px] text-washi-500">Visual Novel Hub</p>
+          <p className="truncate text-[11px] text-washi-500">{t("sidebar.subtitle")}</p>
         </div>
       </div>
 
@@ -95,7 +97,7 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
               <span className="flex items-center gap-1.5">
                 {item.dot && (
                   <span
-                    title="API Key de Jiten sin configurar"
+                    title={t("sidebar.jitenMissingTip")}
                     className="h-2 w-2 rounded-full bg-amber-soft"
                   />
                 )}
@@ -103,9 +105,9 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
                   <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-washi-300">
                     {item.badge}
                   </span>
-                ) : (
+                ) : language !== "ja" ? (
                   <span className="text-[10px] text-washi-500/70">{item.jpLabel}</span>
-                )}
+                ) : null}
               </span>
             </button>
           );
@@ -120,9 +122,9 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
           >
             <span className="flex items-center gap-2">
               <PanelRightOpen className="h-3.5 w-3.5 text-amber-soft" />
-              <span>Abrir Reader</span>
+              <span>{t("sidebar.openReader")}</span>
             </span>
-            <span className="text-[10px] text-washi-500">読</span>
+            {language !== "ja" && <span className="text-[10px] text-washi-500">読</span>}
           </button>
         </div>
       </nav>
@@ -136,13 +138,15 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
             <Play className="h-3 w-3 fill-current" />
-            <span>Jugando ahora</span>
+            <span>{t("sidebar.playingNow")}</span>
           </div>
           <p className="mt-1 truncate text-xs font-medium text-washi-100">
-            {runningVn?.title ?? `${runningEntries.length} en ejecución`}
+            {runningVn?.title ?? t("sidebar.runningCount", { count: runningEntries.length })}
           </p>
           {runningEntries.length > 1 && (
-            <p className="text-[11px] text-emerald-300/70">+{runningEntries.length - 1} más</p>
+            <p className="text-[11px] text-emerald-300/70">
+              {t("sidebar.moreRunning", { count: runningEntries.length - 1 })}
+            </p>
           )}
         </div>
       )}
@@ -155,11 +159,11 @@ export function Sidebar({ activeView, onSelectView }: SidebarProps) {
             <span className="truncate">
               {platform
                 ? platform.usesCompatLayer
-                  ? "Linux · Wine/Proton"
+                  ? t("sidebar.platformLinux")
                   : platform.os === "windows"
-                    ? "Windows nativo"
+                    ? t("sidebar.platformWindows")
                     : platform.os
-                : "Detectando…"}
+                : t("common.detecting")}
             </span>
           </span>
           {appInfo && <span className="shrink-0 font-mono text-[10px] opacity-75">v{appInfo.version}</span>}

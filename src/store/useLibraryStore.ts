@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { DEFAULT_LANGUAGE, translate, useI18nStore } from "../i18n";
 import { api, toAppError } from "../lib/tauri";
 import type {
   AppInfo,
@@ -37,6 +38,7 @@ const EMPTY_SETTINGS: AppSettings = {
   defaultWineBinary: null,
   defaultWinePrefix: null,
   globalLaunchArgs: null,
+  uiLanguage: DEFAULT_LANGUAGE,
   texthookWsUrl: "ws://127.0.0.1:2333",
   texthookDedupMs: 200,
   afkTimeoutSecs: 60,
@@ -82,6 +84,7 @@ interface LibraryState {
   testJitenKey: () => Promise<JitenKeyStatus>;
   deleteJitenKey: () => Promise<void>;
 
+  handleSettingsUpdated: (settings: AppSettings) => void;
   handleSessionEvent: (event: SessionEvent) => void;
   handleRefreshProgress: (progress: RefreshProgress) => void;
   pushToast: (toast: Omit<Toast, "id">) => void;
@@ -127,11 +130,13 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
           configured: false,
           masked: null,
           valid: null,
-          message: "No se pudo consultar el llavero del sistema",
+          message: translate("toast.keyringUnavailable"),
         })),
         api.getRunningVns(),
         api.listVns(get().filter),
       ]);
+
+      useI18nStore.getState().setLanguage(settings.uiLanguage);
 
       const running: Record<number, RunningGame> = {};
       for (const item of runningList) {
@@ -150,7 +155,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     } catch (err) {
       const e = toAppError(err);
       set({ bootstrapping: false });
-      get().pushToast({ tone: "error", title: "Error al iniciar Kotozumi", detail: e.message });
+      get().pushToast({ tone: "error", title: translate("toast.bootError"), detail: e.message });
     }
   },
 
@@ -163,7 +168,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     } catch (err) {
       const e = toAppError(err);
       set({ loadingLibrary: false });
-      get().pushToast({ tone: "error", title: "No se pudo cargar la biblioteca", detail: e.message });
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.loadLibraryError"),
+        detail: e.message,
+      });
     }
   },
 
@@ -183,9 +192,16 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     const result = await api.createVn(input);
     await get().loadLibrary();
     if (result.warning) {
-      get().pushToast({ tone: "warning", title: "VN agregada con aviso", detail: result.warning });
+      get().pushToast({
+        tone: "warning",
+        title: translate("toast.vnAddedWarning"),
+        detail: result.warning,
+      });
     } else {
-      get().pushToast({ tone: "success", title: `«${result.vn.title}» agregada a tu biblioteca` });
+      get().pushToast({
+        tone: "success",
+        title: translate("toast.vnAdded", { title: result.vn.title }),
+      });
     }
     return result.vn;
   },
@@ -194,9 +210,16 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     const result = await api.updateVn(id, input);
     await get().loadLibrary();
     if (result.warning) {
-      get().pushToast({ tone: "warning", title: "Cambios guardados con aviso", detail: result.warning });
+      get().pushToast({
+        tone: "warning",
+        title: translate("toast.vnUpdatedWarning"),
+        detail: result.warning,
+      });
     } else {
-      get().pushToast({ tone: "success", title: `«${result.vn.title}» actualizada` });
+      get().pushToast({
+        tone: "success",
+        title: translate("toast.vnUpdated", { title: result.vn.title }),
+      });
     }
     return result.vn;
   },
@@ -208,11 +231,17 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       set((s) => ({ vns: s.vns.filter((v) => v.id !== id) }));
       get().pushToast({
         tone: "info",
-        title: target ? `«${target.title}» eliminada` : "VN eliminada",
+        title: target
+          ? translate("toast.vnDeleted", { title: target.title })
+          : translate("toast.vnDeletedGeneric"),
       });
     } catch (err) {
       const e = toAppError(err);
-      get().pushToast({ tone: "error", title: "No se pudo eliminar", detail: e.message });
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.vnDeleteError"),
+        detail: e.message,
+      });
       throw e;
     }
   },
@@ -223,7 +252,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       set((s) => ({ running: { ...s.running, [id]: game } }));
     } catch (err) {
       const e = toAppError(err);
-      get().pushToast({ tone: "error", title: "Error al iniciar la VN", detail: e.message });
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.launchError"),
+        detail: e.message,
+      });
     }
   },
 
@@ -232,7 +265,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       await api.openReaderWindow();
     } catch (err) {
       const e = toAppError(err);
-      get().pushToast({ tone: "error", title: "No se pudo abrir Kotozumi Reader", detail: e.message });
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.openReaderError"),
+        detail: e.message,
+      });
     }
   },
 
@@ -249,7 +286,10 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         };
       });
       await get().loadLibrary();
-      get().pushToast({ tone: "success", title: `Metadatos de «${updated.title}» actualizados` });
+      get().pushToast({
+        tone: "success",
+        title: translate("toast.vnRefreshed", { title: updated.title }),
+      });
     } catch (err) {
       const e = toAppError(err);
       set((s) => {
@@ -257,7 +297,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         delete next[id];
         return { refreshingIds: next };
       });
-      get().pushToast({ tone: "error", title: "Error al refrescar Jiten", detail: e.message });
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.jitenRefreshError"),
+        detail: e.message,
+      });
     }
   },
 
@@ -272,32 +316,42 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       if (summary.total === 0) {
         get().pushToast({
           tone: "info",
-          title: "Sin VNs vinculadas a Jiten",
-          detail: "Vincula alguna VN a Jiten para sincronizar cobertura y dificultad.",
+          title: translate("toast.noJitenLinkedTitle"),
+          detail: translate("toast.noJitenLinkedDetail"),
         });
       } else if (summary.aborted) {
         get().pushToast({
           tone: "warning",
-          title: `Sincronización detenida (${summary.updated}/${summary.total})`,
+          title: translate("toast.syncAborted", {
+            updated: summary.updated,
+            total: summary.total,
+          }),
           detail: summary.aborted,
         });
       } else if (summary.failed.length > 0) {
         get().pushToast({
           tone: "warning",
-          title: `Actualizadas ${summary.updated} de ${summary.total} VNs`,
-          detail: `${summary.failed.length} fallaron al consultar Jiten.`,
+          title: translate("toast.syncPartialTitle", {
+            updated: summary.updated,
+            total: summary.total,
+          }),
+          detail: translate("toast.syncPartialDetail", { failed: summary.failed.length }),
         });
       } else {
         get().pushToast({
           tone: "success",
-          title: `Biblioteca sincronizada (${summary.updated} VNs)`,
+          title: translate("toast.syncDone", { updated: summary.updated }),
         });
       }
       return summary;
     } catch (err) {
       const e = toAppError(err);
       set({ libraryRefresh: null });
-      get().pushToast({ tone: "error", title: "Error al refrescar biblioteca", detail: e.message });
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.syncError"),
+        detail: e.message,
+      });
       return null;
     }
   },
@@ -305,11 +359,16 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   saveSettings: async (settings) => {
     try {
       const saved = await api.updateSettings(settings);
+      useI18nStore.getState().setLanguage(saved.uiLanguage);
       set({ settings: saved });
-      get().pushToast({ tone: "success", title: "Ajustes guardados" });
+      get().pushToast({ tone: "success", title: translate("toast.settingsSaved") });
     } catch (err) {
       const e = toAppError(err);
-      get().pushToast({ tone: "error", title: "No se pudieron guardar los ajustes", detail: e.message });
+      get().pushToast({
+        tone: "error",
+        title: translate("toast.settingsSaveError"),
+        detail: e.message,
+      });
       throw e;
     }
   },
@@ -318,12 +377,12 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     const status = await api.setJitenKey(key);
     set({ keyStatus: status });
     if (status.valid === true) {
-      get().pushToast({ tone: "success", title: "API Key de Jiten guardada y verificada" });
+      get().pushToast({ tone: "success", title: translate("toast.keySavedValid") });
     } else {
       get().pushToast({
         tone: "warning",
-        title: "API Key guardada en el llavero",
-        detail: status.message ?? "No se pudo verificar con Jiten ahora mismo.",
+        title: translate("toast.keySavedUnverified"),
+        detail: status.message ?? translate("toast.keySavedUnverifiedDetail"),
       });
     }
     return status;
@@ -333,19 +392,19 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     const status = await api.testJitenKey();
     set({ keyStatus: status });
     if (!status.configured) {
-      get().pushToast({ tone: "info", title: "No hay API Key configurada" });
+      get().pushToast({ tone: "info", title: translate("toast.keyMissing") });
     } else if (status.valid === true) {
-      get().pushToast({ tone: "success", title: "Conexión con Jiten correcta" });
+      get().pushToast({ tone: "success", title: translate("toast.keyValid") });
     } else if (status.valid === false) {
       get().pushToast({
         tone: "error",
-        title: "API Key rechazada por Jiten",
+        title: translate("toast.keyInvalid"),
         detail: status.message ?? undefined,
       });
     } else {
       get().pushToast({
         tone: "warning",
-        title: "No se pudo verificar la clave",
+        title: translate("toast.keyCheckWarning"),
         detail: status.message ?? undefined,
       });
     }
@@ -355,7 +414,12 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   deleteJitenKey: async () => {
     const status = await api.deleteJitenKey();
     set({ keyStatus: status });
-    get().pushToast({ tone: "info", title: "API Key eliminada del llavero" });
+    get().pushToast({ tone: "info", title: translate("toast.keyDeleted") });
+  },
+
+  handleSettingsUpdated: (settings) => {
+    useI18nStore.getState().setLanguage(settings.uiLanguage);
+    set({ settings });
   },
 
   handleSessionEvent: (event) => {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { useI18n } from "../../i18n";
 import { formatCompactNumber, formatInt, formatPlaytime } from "../../lib/format";
 import type { DailyActivity } from "../../types/models";
 
@@ -33,6 +34,7 @@ function toLocalYmd(d: Date): string {
 }
 
 export function TrendChart({ daily }: TrendChartProps) {
+  const { locale, t } = useI18n();
   const [metric, setMetric] = useState<TrendMetric>("chars");
   const [hovered, setHovered] = useState<DayPoint | null>(null);
 
@@ -40,6 +42,7 @@ export function TrendChart({ daily }: TrendChartProps) {
     const byDate = new Map<string, DailyActivity>();
     for (const d of daily) byDate.set(d.date, d);
 
+    const labelFormatter = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -51,15 +54,15 @@ export function TrendChart({ daily }: TrendChartProps) {
       const row = byDate.get(ymd);
       out.push({
         date: ymd,
-        shortLabel: `${d.getDate()}/${d.getMonth() + 1}`,
-        fullLabel: d.toLocaleDateString("es", { day: "numeric", month: "short" }),
+        shortLabel: `${d.getMonth() + 1}/${d.getDate()}`,
+        fullLabel: labelFormatter.format(d),
         charsRead: row?.charsRead ?? 0,
         activeSeconds: row?.activeSeconds ?? 0,
         cph: row?.cph ?? 0,
       });
     }
     return out;
-  }, [daily]);
+  }, [daily, locale]);
 
   const values = points.map((p) => (metric === "chars" ? p.charsRead : p.cph));
   const rawMax = Math.max(...values, 0);
@@ -86,26 +89,32 @@ export function TrendChart({ daily }: TrendChartProps) {
     <section className="rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-washi-100">Evolución (últimos 30 días)</h2>
+          <h2 className="text-sm font-semibold text-washi-100">{t("stats.trendTitle")}</h2>
           <p className="mt-0.5 text-xs text-washi-500">
             {hovered ? (
               <span className="text-washi-300">
                 <strong className="font-medium text-washi-100">{hovered.fullLabel}</strong> ·{" "}
-                <span className="font-mono text-amber-soft">{formatInt(hovered.charsRead)} car.</span> ·{" "}
+                <span className="font-mono text-amber-soft">
+                  {formatInt(hovered.charsRead)} {t("format.charsShort")}
+                </span>{" "}
+                ·{" "}
                 <span className="font-mono text-teal-300">
-                  {hovered.cph > 0 ? `${formatInt(hovered.cph)} car/h` : "—"}
+                  {hovered.cph > 0
+                    ? `${formatInt(hovered.cph)} ${t("stats.trendCharsPerHour")}`
+                    : "—"}
                 </span>{" "}
                 · <span className="font-mono">{formatPlaytime(hovered.activeSeconds)}</span>
               </span>
             ) : avgVal > 0 ? (
               <span>
-                Promedio en días activos:{" "}
+                {t("stats.trendAvgActive")}{" "}
                 <span className="font-mono text-washi-300">
-                  {formatInt(avgVal)} {metric === "chars" ? "car/día" : "car/h"}
+                  {formatInt(avgVal)}{" "}
+                  {metric === "chars" ? t("stats.trendCharsPerDay") : t("stats.trendCharsPerHour")}
                 </span>
               </span>
             ) : (
-              "Sin actividad registrada en los últimos 30 días"
+              t("stats.trendEmpty")
             )}
           </p>
         </div>
@@ -121,7 +130,7 @@ export function TrendChart({ daily }: TrendChartProps) {
                 : "text-washi-300 hover:text-washi-100"
             }`}
           >
-            Caracteres
+            {t("stats.metricChars")}
           </button>
           <button
             type="button"
@@ -132,7 +141,7 @@ export function TrendChart({ daily }: TrendChartProps) {
                 : "text-washi-300 hover:text-washi-100"
             }`}
           >
-            Velocidad (CPH)
+            {t("stats.metricCph")}
           </button>
         </div>
       </div>
@@ -144,25 +153,25 @@ export function TrendChart({ daily }: TrendChartProps) {
           onMouseLeave={() => setHovered(null)}
         >
           {/* Horizontal gridlines & Y ticks */}
-          {ticks.map((t, i) => (
+          {ticks.map((tTick, i) => (
             <g key={i}>
               <line
                 x1={PAD_LEFT}
                 x2={CHART_W - PAD_RIGHT}
-                y1={t.y}
-                y2={t.y}
+                y1={tTick.y}
+                y2={tTick.y}
                 stroke="rgba(255,255,255,0.06)"
                 strokeWidth={1}
               />
               <text
                 x={PAD_LEFT - 8}
-                y={t.y + 3.5}
+                y={tTick.y + 3.5}
                 textAnchor="end"
                 fill="#8a867c"
                 fontSize={10}
                 className="font-mono"
               >
-                {rawMax > 0 ? formatCompactNumber(t.value) : i === 0 ? "0" : ""}
+                {rawMax > 0 ? formatCompactNumber(tTick.value) : i === 0 ? "0" : ""}
               </text>
             </g>
           ))}

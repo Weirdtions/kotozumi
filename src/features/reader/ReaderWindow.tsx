@@ -1,4 +1,3 @@
-import { useDictionary } from "./DictionaryPopup";
 import {
   useCallback,
   useEffect,
@@ -8,7 +7,9 @@ import {
 } from "react";
 import { ArrowDown, Radio, X } from "lucide-react";
 
+import { useI18n } from "../../i18n";
 import { events } from "../../lib/tauri";
+import { useDictionary } from "./DictionaryPopup";
 import { ReaderLineItem } from "./ReaderLineItem";
 import { READER_FONT_STACKS, ReaderToolbar } from "./ReaderToolbar";
 import { TelemetryHud } from "./TelemetryHud";
@@ -17,6 +18,7 @@ import { useReaderStore } from "./useReaderStore";
 const AUTO_SCROLL_THRESHOLD_PX = 56;
 
 export function ReaderWindow() {
+  const { t } = useI18n();
   const lines = useReaderStore((s) => s.lines);
   const dict = useDictionary(lines);
   const settings = useReaderStore((s) => s.settings);
@@ -28,6 +30,7 @@ export function ReaderWindow() {
   const refreshVns = useReaderStore((s) => s.refreshVns);
   const appendLine = useReaderStore((s) => s.appendLine);
   const deleteLine = useReaderStore((s) => s.deleteLine);
+  const setSettings = useReaderStore((s) => s.setSettings);
   const setWsStatus = useReaderStore((s) => s.setWsStatus);
   const setTelemetry = useReaderStore((s) => s.setTelemetry);
   const clearError = useReaderStore((s) => s.clearError);
@@ -48,6 +51,7 @@ export function ReaderWindow() {
       events.onTexthookStatusChanged(setWsStatus),
       events.onReaderLineReceived(appendLine),
       events.onTelemetryUpdated(setTelemetry),
+      events.onSettingsUpdated(setSettings),
       events.onSessionUpdated(() => {
         void refreshVns();
       }),
@@ -63,7 +67,7 @@ export function ReaderWindow() {
       active = false;
       for (const unlisten of unlisteners) unlisten();
     };
-  }, [appendLine, bootstrap, refreshVns, setTelemetry, setWsStatus]);
+  }, [appendLine, bootstrap, refreshVns, setSettings, setTelemetry, setWsStatus]);
 
   const scrollToBottom = useCallback((smooth = false) => {
     const el = scrollRef.current;
@@ -108,7 +112,7 @@ export function ReaderWindow() {
       <ReaderToolbar />
       {dict.popup}
       {dict.error && (
-        <button onClick={dict.close} className="text-xs text-rose-300">
+        <button type="button" onClick={dict.close} className="text-xs text-rose-300">
           {dict.error} ×
         </button>
       )}
@@ -120,7 +124,7 @@ export function ReaderWindow() {
           <button
             type="button"
             onClick={clearError}
-            aria-label="Cerrar error"
+            aria-label={t("common.dismissError")}
             className="rounded p-0.5 text-rose-200/80 hover:bg-white/10 hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
@@ -153,11 +157,10 @@ export function ReaderWindow() {
                 Kotozumi Reader
               </p>
               <h2 className="mt-1 text-sm font-semibold text-washi-100">
-                Esperando texto del texthooker…
+                {t("reader.waitingTitle")}
               </h2>
               <p className="mt-2 max-w-xs text-xs leading-relaxed text-washi-500">
-                Activa el servidor WebSocket en LunaTranslator o Textractor
-                apuntando a{" "}
+                {t("reader.waitingDesc")}{" "}
                 <code className="rounded bg-ink-850 px-1.5 py-0.5 text-washi-300">
                   {wsStatus.url}
                 </code>
@@ -199,7 +202,7 @@ export function ReaderWindow() {
             className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-accent/45 bg-ink-900/95 px-3.5 py-1.5 text-xs font-medium text-amber-soft shadow-xl shadow-black/60 backdrop-blur-md transition-colors hover:bg-ink-800"
           >
             <ArrowDown className="h-3.5 w-3.5" />
-            <span>Ir al final</span>
+            <span>{t("reader.jumpToBottom")}</span>
             {unreadCount > 0 && (
               <span className="rounded-full bg-amber-accent px-1.5 py-0.2 font-mono text-[10px] font-bold text-ink-950">
                 +{unreadCount}

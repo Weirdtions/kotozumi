@@ -6,7 +6,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::commands::reader::READER_WINDOW_LABEL;
 use crate::db::models::AppSettings;
 use crate::error::{AppError, AppResult};
-use crate::events::TELEMETRY_UPDATED;
+use crate::events::{SETTINGS_UPDATED, TELEMETRY_UPDATED};
 use crate::integrations::jiten::JitenError;
 use crate::integrations::secrets::mask_secret;
 use crate::platform::PlatformInfo;
@@ -60,6 +60,7 @@ pub async fn update_settings(
     if let Some(window) = app.get_webview_window(READER_WINDOW_LABEL) {
         let _ = window.set_always_on_top(saved.reader_always_on_top);
     }
+    let _ = app.emit(SETTINGS_UPDATED, &saved);
 
     Ok(saved)
 }

@@ -1,6 +1,7 @@
 import { Clock, Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
 
 import { CoverArtwork } from "../../components/CoverArtwork";
+import { useI18n } from "../../i18n";
 import {
   coverageBarColor,
   describeDifficulty,
@@ -30,6 +31,7 @@ export function VnCard({
   onRefresh,
   onDelete,
 }: VnCardProps) {
+  const { t } = useI18n();
   const difficulty = describeDifficulty(vn.difficultyScore);
   const coverageWidth = vn.coveragePct !== null ? Math.min(100, Math.max(0, vn.coveragePct)) : 0;
   const charLabel = formatCharCount(vn.totalCharsJiten);
@@ -38,12 +40,14 @@ export function VnCard({
 
   const coverageTitle =
     vn.coveragePct !== null
-      ? `Cobertura total: ${formatCoverage(vn.coveragePct)}${
-          vn.uniqueCoveragePct !== null ? ` · Única: ${formatCoverage(vn.uniqueCoveragePct)}` : ""
+      ? `${t("vnCard.coverageTipTotal", { total: formatCoverage(vn.coveragePct) })}${
+          vn.uniqueCoveragePct !== null
+            ? t("vnCard.coverageTipUnique", { unique: formatCoverage(vn.uniqueCoveragePct) })
+            : ""
         }${charLabel ? ` · ${charLabel}` : ""}`
       : vn.jitenDeckId !== null
-        ? "Configura tu API Key de Jiten en Ajustes y refresca para ver tu cobertura"
-        : "Sin vincular a Jiten";
+        ? t("vnCard.coverageTipNeedKey")
+        : t("vnCard.coverageTipUnlinked");
 
   return (
     <article
@@ -72,10 +76,10 @@ export function VnCard({
         <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
           {difficulty ? (
             <span
-              title={`Dificultad Jiten: ${difficulty.scoreText}/5 (${difficulty.label})`}
+              title={t("vnCard.diffTip", { score: difficulty.scoreText, label: difficulty.label })}
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] font-semibold backdrop-blur-md ${difficulty.className}`}
             >
-              <span className="opacity-75">Dif.</span>
+              <span className="opacity-75">{t("vnCard.diffShort")}</span>
               <span>{difficulty.scoreText}</span>
             </span>
           ) : vn.jitenDeckId !== null ? (
@@ -93,7 +97,7 @@ export function VnCard({
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </span>
-              Jugando…
+              {t("vnCard.playing")}
             </span>
           ) : (
             <div className="flex items-center gap-1 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
@@ -102,8 +106,8 @@ export function VnCard({
                   type="button"
                   disabled={isRefreshing}
                   onClick={() => onRefresh(vn)}
-                  title="Refrescar metadatos de Jiten"
-                  aria-label={`Refrescar ${vn.title}`}
+                  title={t("vnCard.refreshTip")}
+                  aria-label={t("vnCard.refreshAria", { title: vn.title })}
                   className="rounded-lg border border-white/15 bg-ink-950/80 p-1.5 text-washi-300 backdrop-blur-md transition-colors hover:border-amber-accent/50 hover:text-amber-soft disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-amber-soft" : ""}`} />
@@ -112,8 +116,8 @@ export function VnCard({
               <button
                 type="button"
                 onClick={() => onEdit(vn)}
-                title="Editar VN"
-                aria-label={`Editar ${vn.title}`}
+                title={t("vnCard.editTip")}
+                aria-label={t("vnCard.editAria", { title: vn.title })}
                 className="rounded-lg border border-white/15 bg-ink-950/80 p-1.5 text-washi-300 backdrop-blur-md transition-colors hover:border-white/30 hover:text-washi-100"
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -121,8 +125,8 @@ export function VnCard({
               <button
                 type="button"
                 onClick={() => onDelete(vn)}
-                title="Eliminar VN"
-                aria-label={`Eliminar ${vn.title}`}
+                title={t("vnCard.deleteTip")}
+                aria-label={t("vnCard.deleteAria", { title: vn.title })}
                 className="rounded-lg border border-white/15 bg-ink-950/80 p-1.5 text-washi-300 backdrop-blur-md transition-colors hover:border-rose-500/50 hover:text-rose-400"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -144,7 +148,7 @@ export function VnCard({
             }`}
           >
             <Play className="h-3.5 w-3.5 fill-current" />
-            <span>{isRunning ? "Jugando…" : "Jugar"}</span>
+            <span>{isRunning ? t("vnCard.playing") : t("vnCard.play")}</span>
           </button>
         </div>
       </div>
@@ -170,7 +174,7 @@ export function VnCard({
         {/* Vocabulary coverage bar */}
         <div title={coverageTitle} className="space-y-1">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="text-washi-500">Cobertura</span>
+            <span className="text-washi-500">{t("vnCard.coverage")}</span>
             <span className="font-mono font-medium tabular-nums text-washi-300">
               {formatCoverage(vn.coveragePct)}
             </span>

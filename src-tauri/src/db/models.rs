@@ -6,6 +6,7 @@ use sqlx::FromRow;
 
 use crate::texthook::{DEFAULT_DEDUP_MS, DEFAULT_WS_URL};
 
+pub const DEFAULT_UI_LANGUAGE: &str = "en";
 pub const DEFAULT_AFK_TIMEOUT_SECS: u64 = 60;
 pub const DEFAULT_READER_FONT_SIZE: u16 = 20;
 pub const DEFAULT_READER_LINE_HEIGHT: f32 = 1.7;
@@ -215,6 +216,9 @@ pub struct AppSettings {
     /// Arguments appended to every launch.
     pub global_launch_args: Option<String>,
 
+    // UI & localization
+    pub ui_language: String,
+
     // Phase 2: Texthooker, telemetry & reader window preferences
     pub texthook_ws_url: String,
     pub texthook_dedup_ms: u64,
@@ -232,6 +236,7 @@ impl Default for AppSettings {
             default_wine_binary: None,
             default_wine_prefix: None,
             global_launch_args: None,
+            ui_language: DEFAULT_UI_LANGUAGE.to_owned(),
             texthook_ws_url: DEFAULT_WS_URL.to_owned(),
             texthook_dedup_ms: DEFAULT_DEDUP_MS,
             afk_timeout_secs: DEFAULT_AFK_TIMEOUT_SECS,
@@ -248,6 +253,7 @@ impl AppSettings {
     pub const KEY_WINE_BINARY: &'static str = "linux.default_wine_binary";
     pub const KEY_WINE_PREFIX: &'static str = "linux.default_wine_prefix";
     pub const KEY_GLOBAL_ARGS: &'static str = "launch.global_args";
+    pub const KEY_UI_LANGUAGE: &'static str = "app.ui_language";
 
     pub const KEY_TEXTHOOK_WS_URL: &'static str = "texthook.ws_url";
     pub const KEY_TEXTHOOK_DEDUP_MS: &'static str = "texthook.dedup_ms";

@@ -4,7 +4,9 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 
 use crate::db::models::{AppSettings, TextLine};
 use crate::error::AppResult;
-use crate::events::{TelemetrySnapshot, TexthookStatusEvent, TELEMETRY_UPDATED};
+use crate::events::{
+    TelemetrySnapshot, TexthookStatusEvent, SETTINGS_UPDATED, TELEMETRY_UPDATED,
+};
 use crate::state::AppState;
 use crate::texthook::normalize_ws_url;
 
@@ -58,6 +60,7 @@ pub async fn set_reader_always_on_top(
     if let Some(window) = app.get_webview_window(READER_WINDOW_LABEL) {
         window.set_always_on_top(always_on_top)?;
     }
+    let _ = app.emit(SETTINGS_UPDATED, &saved);
     Ok(saved)
 }
 

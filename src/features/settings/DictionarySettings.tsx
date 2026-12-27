@@ -1,11 +1,13 @@
-import { MiningSettings } from "./MiningSettings";
 import { useEffect, useState } from "react";
 import { BookOpen, RefreshCw } from "lucide-react";
+
+import { useI18n } from "../../i18n";
 import { dictionary, toAppError } from "../../lib/tauri";
 import type {
   DictionaryPreferences,
   DictionaryStatus,
 } from "../../types/models";
+import { MiningSettings } from "./MiningSettings";
 
 const section =
   "space-y-4 rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5 text-sm text-washi-300 disabled:opacity-75";
@@ -16,6 +18,7 @@ const field =
 const primary = action + " text-amber-soft";
 
 export function DictionarySettings() {
+  const { locale, t } = useI18n();
   const [prefs, setPrefs] = useState<DictionaryPreferences>();
   const [status, setStatus] = useState<DictionaryStatus>();
   const [decks, setDecks] = useState<string[]>([]);
@@ -55,7 +58,7 @@ export function DictionarySettings() {
   }
   const install = (kind: "dict" | "vn" | "global" | "both") =>
     run(
-      kind === "both" ? "Actualizando frecuencias…" : "Importando archivo…",
+      kind === "both" ? t("settings.dict.busyFreq") : t("settings.dict.busyImport"),
       async () => {
         const path =
           kind === "both" ? null : await dictionary.select(kind !== "dict");
@@ -65,24 +68,24 @@ export function DictionarySettings() {
           kind === "dict" && path
             ? await dictionary.install(path)
             : await dictionary.ranks(path, kind === "vn");
-        return `${count.toLocaleString()} filas procesadas.`;
+        return t("settings.dict.rowsProcessed", { count: count.toLocaleString(locale) });
       },
     );
   if (!prefs)
     return (
       <p className="text-sm text-washi-300">
-        {error || "Cargando diccionario…"}
+        {error || t("settings.dict.loading")}
       </p>
     );
   const patch = (change: Partial<DictionaryPreferences>) =>
     setPrefs({ ...prefs, ...change });
   const save = () =>
-    run("Guardando…", async () => {
+    run(t("common.saving"), async () => {
       await dictionary.save(prefs);
-      return "Preferencias guardadas.";
+      return t("settings.dict.prefsSaved");
     });
   const connect = () =>
-    run("Consultando Anki…", async () => {
+    run(t("settings.dict.queryingAnki"), async () => {
       const version = await dictionary.ping(prefs.url);
       const [names, fields] = await Promise.all([
         dictionary.decks(prefs.url),
@@ -92,13 +95,13 @@ export function DictionarySettings() {
       setModels(fields);
       setModel("");
       await dictionary.save(prefs);
-      return `AnkiConnect v${version} · ${names.length} mazos disponibles`;
+      return t("settings.dict.ankiConnected", { version, count: names.length });
     });
   const sync = (anki: boolean) =>
-    run("Sincronizando vocabulario…", async () => {
+    run(t("settings.dict.syncingVocab"), async () => {
       if (anki) await dictionary.save(prefs);
       const n = await (anki ? dictionary.syncAnki() : dictionary.syncJiten());
-      return `${n.toLocaleString()} estados añadidos o actualizados.`;
+      return t("settings.dict.statesUpdated", { count: n.toLocaleString(locale) });
     });
   const counts = status?.counts ?? {};
   const options = model ? models[model] : Object.values(models).flat();
@@ -107,47 +110,43 @@ export function DictionarySettings() {
       <fieldset className={section} disabled={!!busy}>
         <h2 className="flex items-center gap-2 text-base font-semibold text-washi-100">
           <BookOpen size={18} className="text-amber-soft" />
-          Diccionario offline
+          {t("settings.dict.title")}
         </h2>
-        {status && !status.sources.length && (
-          <p>
-            Importa Jitendex o JMdict en formato Yomitan para consultar palabras
-            en el lector.
-          </p>
-        )}
+        {status && !status.sources.length && <p>{t("settings.dict.emptyDesc")}</p>}
         {status?.sources.map(([title, n, date]) => (
           <div key={title} className="flex flex-wrap justify-between gap-2">
             <strong className="text-washi-100">{title}</strong>
             <span>
-              {n.toLocaleString()} entradas ·{" "}
-              {new Date(date.replace(" ", "T") + "Z").toLocaleDateString()}
+              {t("settings.dict.entries", { count: n.toLocaleString(locale) })} ·{" "}
+              {new Date(date.replace(" ", "T") + "Z").toLocaleDateString(locale)}
             </span>
           </div>
         ))}
-        <button className={primary} onClick={() => void install("dict")}>
-          Importar diccionario Yomitan (.zip)
+        <button type="button" className={primary} onClick={() => void install("dict")}>
+          {t("settings.dict.importZip")}
         </button>
         <div className="space-y-2 border-t border-white/10 pt-4">
           <p>
-            Frecuencias de Jiten · Global{" "}
-            {status?.ranks[0].toLocaleString() ?? "—"} · VN{" "}
-            {status?.ranks[1].toLocaleString() ?? "—"}
+            {t("settings.dict.freqSummary", {
+              global: status?.ranks[0].toLocaleString(locale) ?? "—",
+              vn: status?.ranks[1].toLocaleString(locale) ?? "—",
+            })}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button className={primary} onClick={() => void install("both")}>
-              Descargar o actualizar Global + VN
+            <button type="button" className={primary} onClick={() => void install("both")}>
+              {t("settings.dict.downloadBoth")}
             </button>
-            <button className={action} onClick={() => void install("global")}>
-              Global · CSV/ZIP
+            <button type="button" className={action} onClick={() => void install("global")}>
+              {t("settings.dict.importGlobal")}
             </button>
-            <button className={action} onClick={() => void install("vn")}>
-              VN · CSV/ZIP
+            <button type="button" className={action} onClick={() => void install("vn")}>
+              {t("settings.dict.importVn")}
             </button>
           </div>
         </div>
         {progress !== undefined && (
           <progress
-            aria-label="Progreso de importación"
+            aria-label={t("settings.dict.importProgressAria")}
             value={progress}
             max={100}
             className="w-full accent-amber-accent"
@@ -155,7 +154,7 @@ export function DictionarySettings() {
         )}
         <div className="flex flex-wrap items-end gap-2">
           <label>
-            Consulta en el lector
+            {t("settings.dict.lookupMode")}
             <select
               className={field}
               value={prefs.directHover ? "direct" : "shift"}
@@ -163,12 +162,12 @@ export function DictionarySettings() {
                 patch({ directHover: e.target.value === "direct" })
               }
             >
-              <option value="shift">Shift + Hover</option>
-              <option value="direct">Hover directo</option>
+              <option value="shift">{t("settings.dict.shiftHover")}</option>
+              <option value="direct">{t("settings.dict.directHover")}</option>
             </select>
           </label>
-          <button className={action} onClick={() => void save()}>
-            Guardar preferencias
+          <button type="button" className={action} onClick={() => void save()}>
+            {t("settings.dict.savePrefs")}
           </button>
         </div>
       </fieldset>
@@ -185,19 +184,28 @@ export function DictionarySettings() {
       <fieldset className={section} disabled={!!busy}>
         <h2 className="flex items-center gap-2 text-base font-semibold text-washi-100">
           <RefreshCw size={17} className="text-amber-soft" />
-          Sincronización de vocabulario
+          {t("settings.vocab.title")}
         </h2>
         <div className="flex flex-wrap gap-4 rounded-xl bg-ink-950/60 p-3 text-xs">
           <span>
-            Conocidas ·{" "}
-            {((counts.mature ?? 0) + (counts.mastered ?? 0)).toLocaleString()}
+            {t("settings.vocab.known", {
+              count: ((counts.mature ?? 0) + (counts.mastered ?? 0)).toLocaleString(locale),
+            })}
           </span>
-          <span>Aprendiendo · {counts.young ?? 0}</span>
-          <span>Ignoradas · {counts.blacklisted ?? 0}</span>
+          <span>
+            {t("settings.vocab.learning", {
+              count: (counts.young ?? 0).toLocaleString(locale),
+            })}
+          </span>
+          <span>
+            {t("settings.vocab.ignored", {
+              count: (counts.blacklisted ?? 0).toLocaleString(locale),
+            })}
+          </span>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <label className="grow">
-            URL de AnkiConnect
+            {t("settings.vocab.ankiUrl")}
             <input
               className={field}
               value={prefs.url}
@@ -209,8 +217,8 @@ export function DictionarySettings() {
               }}
             />
           </label>
-          <button className={action} onClick={() => void connect()}>
-            Probar y cargar mazos
+          <button type="button" className={action} onClick={() => void connect()}>
+            {t("settings.vocab.testLoadDecks")}
           </button>
         </div>
         <div className="max-h-36 space-y-1 overflow-y-auto">
@@ -233,13 +241,13 @@ export function DictionarySettings() {
         </div>
         {Object.keys(models).length > 0 && (
           <label className="block">
-            Sugerir campos del tipo de nota
+            {t("settings.vocab.suggestFields")}
             <select
               className={field}
               value={model}
               onChange={(e) => setModel(e.target.value)}
             >
-              <option value="">Todos los tipos</option>
+              <option value="">{t("settings.vocab.allModels")}</option>
               {Object.keys(models).map((m) => (
                 <option key={m}>{m}</option>
               ))}
@@ -253,7 +261,7 @@ export function DictionarySettings() {
         </datalist>
         <div className="grid grid-cols-2 gap-3">
           <label>
-            Campo de palabra
+            {t("settings.vocab.wordField")}
             <input
               className={field}
               list="anki-fields"
@@ -262,7 +270,7 @@ export function DictionarySettings() {
             />
           </label>
           <label>
-            Lectura (opcional)
+            {t("settings.vocab.readingField")}
             <input
               className={field}
               list="anki-fields"
@@ -277,27 +285,25 @@ export function DictionarySettings() {
             checked={prefs.skipSuspended}
             onChange={(e) => patch({ skipSuspended: e.target.checked })}
           />
-          Ignorar tarjetas suspendidas sin repaso
+          {t("settings.vocab.skipSuspended")}
         </label>
         <div className="flex flex-wrap gap-2">
-          <button className={action} onClick={() => void save()}>
-            Guardar preferencias
+          <button type="button" className={action} onClick={() => void save()}>
+            {t("settings.dict.savePrefs")}
           </button>
           <button
+            type="button"
             className={primary}
             disabled={!prefs.decks.length || !prefs.expression.trim()}
             onClick={() => void sync(true)}
           >
-            Sincronizar desde Anki
+            {t("settings.vocab.syncAnki")}
           </button>
-          <button className={primary} onClick={() => void sync(false)}>
-            Sincronizar desde Jiten
+          <button type="button" className={primary} onClick={() => void sync(false)}>
+            {t("settings.vocab.syncJiten")}
           </button>
         </div>
-        <p className="text-xs text-washi-500">
-          Solo lectura. Los cambios manuales en el lector tienen prioridad sobre
-          las sincronizaciones.
-        </p>
+        <p className="text-xs text-washi-500">{t("settings.vocab.readOnlyNote")}</p>
       </fieldset>
       <MiningSettings
         prefs={prefs}

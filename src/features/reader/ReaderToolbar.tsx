@@ -1,52 +1,54 @@
-import { CaptureControls } from "./CaptureControls";
 import { useEffect, useRef, useState } from "react";
 import { History, Pin, Plug, PlugZap, RefreshCw, Type, Unplug } from "lucide-react";
 
-import { useReaderStore } from "./useReaderStore";
+import { useI18n, type TranslationKey } from "../../i18n";
 import type { TexthookStatus } from "../../types/models";
+import { CaptureControls } from "./CaptureControls";
+import { useReaderStore } from "./useReaderStore";
 
 const STATUS_META: Record<
   TexthookStatus,
-  { dot: string; label: string; badge: string }
+  { dot: string; labelKey: TranslationKey; badge: string }
 > = {
   connected: {
     dot: "bg-emerald-400",
-    label: "Conectado",
+    labelKey: "reader.ws.connected",
     badge: "border-emerald-500/35 bg-emerald-950/50 text-emerald-300",
   },
   connecting: {
     dot: "bg-amber-400 animate-pulse",
-    label: "Conectando…",
+    labelKey: "reader.ws.connecting",
     badge: "border-amber-500/35 bg-amber-950/50 text-amber-300",
   },
   error: {
     dot: "bg-rose-400 animate-pulse",
-    label: "Reintentando",
+    labelKey: "reader.ws.error",
     badge: "border-rose-500/35 bg-rose-950/50 text-rose-300",
   },
   disconnected: {
     dot: "bg-washi-500",
-    label: "Desconectado",
+    labelKey: "reader.ws.disconnected",
     badge: "border-white/10 bg-ink-850 text-washi-300",
   },
 };
 
-export const READER_FONT_STACKS: Record<string, { label: string; css: string }> = {
+export const READER_FONT_STACKS: Record<string, { labelKey: TranslationKey; css: string }> = {
   sans: {
-    label: "Gothic (Sans)",
+    labelKey: "reader.font.sans",
     css: '"Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif',
   },
   serif: {
-    label: "Mincho (Serif)",
+    labelKey: "reader.font.serif",
     css: '"Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif',
   },
   mono: {
-    label: "Monoespaciada",
+    labelKey: "reader.font.mono",
     css: '"BIZ UDGothic", "JetBrains Mono", "Noto Sans Mono CJK JP", ui-monospace, monospace',
   },
 };
 
 export function ReaderToolbar() {
+  const { t } = useI18n();
   const wsStatus = useReaderStore((s) => s.wsStatus);
   const telemetry = useReaderStore((s) => s.telemetry);
   const vns = useReaderStore((s) => s.vns);
@@ -87,7 +89,12 @@ export function ReaderToolbar() {
           title={
             wsStatus.message
               ? `${wsStatus.url} — ${wsStatus.message}`
-              : `${wsStatus.url} (clic para ${isConnectedOrActive ? "desconectar" : "conectar"})`
+              : t(
+                  isConnectedOrActive
+                    ? "reader.ws.clickToDisconnect"
+                    : "reader.ws.clickToConnect",
+                  { url: wsStatus.url },
+                )
           }
           className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:brightness-110 ${meta.badge}`}
         >
@@ -99,15 +106,15 @@ export function ReaderToolbar() {
           ) : (
             <Plug className="h-3 w-3" />
           )}
-          <span className="hidden min-[390px]:inline">{meta.label}</span>
+          <span className="hidden min-[390px]:inline">{t(meta.labelKey)}</span>
         </button>
 
         {/* Force reconnect */}
         <button
           type="button"
           onClick={() => void reconnect()}
-          title={`Reconectar a ${wsStatus.url}`}
-          aria-label="Reconectar WebSocket"
+          title={t("reader.ws.reconnectTip", { url: wsStatus.url })}
+          aria-label={t("reader.ws.reconnectAria")}
           className="shrink-0 rounded-lg border border-white/10 bg-ink-850 p-1.5 text-washi-300 transition-colors hover:border-white/20 hover:text-washi-100"
         >
           <RefreshCw
@@ -117,7 +124,7 @@ export function ReaderToolbar() {
 
         {/* Active VN session selector */}
         <select
-          aria-label="VN vinculada a la sesión"
+          aria-label={t("reader.sessionSelectAria")}
           value={telemetry.vnId ?? ""}
           onChange={(e) => {
             const raw = e.target.value;
@@ -126,7 +133,7 @@ export function ReaderToolbar() {
           className="min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-ink-850 px-2.5 py-1.5 text-xs text-washi-100 outline-none transition-colors hover:border-white/20 focus:border-amber-accent/60"
         >
           <option value="" className="bg-ink-900 text-washi-300">
-            Sin vincular (solo vista)
+            {t("reader.unboundOption")}
           </option>
           {vns.map((vn) => (
             <option key={vn.id} value={vn.id} className="bg-ink-900 text-washi-100">
@@ -140,8 +147,8 @@ export function ReaderToolbar() {
           type="button"
           disabled={loadingHistory}
           onClick={() => void loadHistory(200)}
-          title="Cargar últimas 200 líneas del historial"
-          aria-label="Cargar últimas 200 líneas"
+          title={t("reader.loadHistoryTip")}
+          aria-label={t("reader.loadHistoryAria")}
           className="shrink-0 rounded-lg border border-white/10 bg-ink-850 p-1.5 text-washi-300 transition-colors hover:border-white/20 hover:text-washi-100 disabled:opacity-45"
         >
           <History className={`h-3.5 w-3.5 ${loadingHistory ? "animate-spin text-amber-soft" : ""}`} />
@@ -152,8 +159,8 @@ export function ReaderToolbar() {
           <button
             type="button"
             onClick={() => setTypoOpen((o) => !o)}
-            title="Tipografía del lector"
-            aria-label="Ajustes de tipografía"
+            title={t("reader.typographyTip")}
+            aria-label={t("reader.typographyAria")}
             className={`rounded-lg border p-1.5 transition-colors ${
               typoOpen
                 ? "border-amber-accent/50 bg-amber-accent/15 text-amber-soft"
@@ -167,7 +174,7 @@ export function ReaderToolbar() {
             <div className="absolute right-0 z-40 mt-2 w-64 space-y-3.5 rounded-xl border border-white/12 bg-ink-850 p-3.5 shadow-2xl shadow-black/70">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-washi-300">Tamaño de fuente</span>
+                  <span className="font-medium text-washi-300">{t("reader.fontSize")}</span>
                   <span className="font-mono text-amber-soft">{settings.readerFontSize}px</span>
                 </div>
                 <input
@@ -183,7 +190,7 @@ export function ReaderToolbar() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-washi-300">Interlineado</span>
+                  <span className="font-medium text-washi-300">{t("reader.lineHeight")}</span>
                   <span className="font-mono text-amber-soft">{settings.readerLineHeight.toFixed(2)}</span>
                 </div>
                 <input
@@ -200,7 +207,9 @@ export function ReaderToolbar() {
               </div>
 
               <div className="space-y-1.5">
-                <span className="block text-[11px] font-medium text-washi-300">Fuente japonesa</span>
+                <span className="block text-[11px] font-medium text-washi-300">
+                  {t("reader.fontFamily")}
+                </span>
                 <div className="grid grid-cols-1 gap-1">
                   {Object.entries(READER_FONT_STACKS).map(([key, info]) => (
                     <button
@@ -214,7 +223,7 @@ export function ReaderToolbar() {
                           : "border-white/[0.08] bg-ink-900 text-washi-300 hover:border-white/20"
                       }`}
                     >
-                      <span>{info.label}</span>
+                      <span>{t(info.labelKey)}</span>
                       <span className="text-[11px] opacity-80">言積み</span>
                     </button>
                   ))}
@@ -228,8 +237,12 @@ export function ReaderToolbar() {
         <button
           type="button"
           onClick={() => void toggleAlwaysOnTop()}
-          title={settings.readerAlwaysOnTop ? "Desactivar siempre encima" : "Mantener siempre encima"}
-          aria-label="Siempre encima"
+          title={
+            settings.readerAlwaysOnTop
+              ? t("reader.alwaysOnTopDisable")
+              : t("reader.alwaysOnTopEnable")
+          }
+          aria-label={t("reader.alwaysOnTopAria")}
           className={`shrink-0 rounded-lg border p-1.5 transition-colors ${
             settings.readerAlwaysOnTop
               ? "border-amber-accent/55 bg-amber-accent/20 text-amber-soft"

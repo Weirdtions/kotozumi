@@ -1,6 +1,7 @@
 import { memo, useState, type MouseEvent } from "react";
 import { Check, Copy, Trash2 } from "lucide-react";
 
+import { useI18n } from "../../i18n";
 import { formatTimeOfDay } from "../../lib/format";
 import type { ReaderLine } from "./useReaderStore";
 
@@ -28,6 +29,7 @@ export const ReaderLineItem = memo(function ReaderLineItem({
   onHover,
   highlight,
 }: ReaderLineItemProps) {
+  const { t } = useI18n();
   const chars = highlight ? Array.from(line.content) : [];
   const [copied, setCopied] = useState(false);
 
@@ -53,8 +55,8 @@ export const ReaderLineItem = memo(function ReaderLineItem({
         <button
           type="button"
           onClick={() => void handleCopy()}
-          title="Copiar línea"
-          aria-label="Copiar línea"
+          title={t("reader.copyLine")}
+          aria-label={t("reader.copyLine")}
           className="rounded-md p-1 text-washi-300 transition-colors hover:bg-white/10 hover:text-washi-100"
         >
           {copied ? (
@@ -66,8 +68,8 @@ export const ReaderLineItem = memo(function ReaderLineItem({
         <button
           type="button"
           onClick={() => onDelete(line)}
-          title="Eliminar línea (resta sus caracteres de la sesión)"
-          aria-label="Eliminar línea"
+          title={t("reader.deleteLineTip")}
+          aria-label={t("reader.deleteLineAria")}
           className="rounded-md p-1 text-washi-300 transition-colors hover:bg-rose-500/20 hover:text-rose-300"
         >
           <Trash2 className="h-3 w-3" />
@@ -103,7 +105,9 @@ export const ReaderLineItem = memo(function ReaderLineItem({
       <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-washi-500/70 opacity-60 transition-opacity group-hover:opacity-100">
         <span>{formatTimeOfDay(line.capturedAt)}</span>
         <span>·</span>
-        <span>{line.charCount} car.</span>
+        <span>
+          {line.charCount} {t("format.charsShort")}
+        </span>
       </div>
     </article>
   );

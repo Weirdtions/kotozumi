@@ -14,6 +14,7 @@ function MainApp() {
   const bootstrap = useLibraryStore((s) => s.bootstrap);
   const handleSessionEvent = useLibraryStore((s) => s.handleSessionEvent);
   const handleRefreshProgress = useLibraryStore((s) => s.handleRefreshProgress);
+  const handleSettingsUpdated = useLibraryStore((s) => s.handleSettingsUpdated);
 
   useEffect(() => {
     void bootstrap();
@@ -24,6 +25,7 @@ function MainApp() {
     void Promise.all([
       events.onSessionUpdated(handleSessionEvent),
       events.onRefreshProgress(handleRefreshProgress),
+      events.onSettingsUpdated(handleSettingsUpdated),
     ]).then((fns) => {
       if (!active) {
         for (const unlisten of fns) unlisten();
@@ -36,7 +38,7 @@ function MainApp() {
       active = false;
       for (const unlisten of unlisteners) unlisten();
     };
-  }, [bootstrap, handleSessionEvent, handleRefreshProgress]);
+  }, [bootstrap, handleSessionEvent, handleRefreshProgress, handleSettingsUpdated]);
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-ink-950 text-washi-100">
