@@ -38,13 +38,12 @@ sign --output "$dist/Release.gpg" -abs "$dist/Release"
 gpgv --keyring "$PWD/kotozumi.gpg" "$dist/InRelease"
 gpgv --keyring "$PWD/kotozumi.gpg" "$dist/Release.gpg" "$dist/Release"
 cat > index.html <<HTML
-<!doctype html><html lang="es"><meta charset="utf-8">
+<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kotozumi · APT</title>
-<h1>Kotozumi 言積み</h1><p>Ubuntu y Debian · amd64 · clave pública <code>$fingerprint</code></p>
-<pre>curl -fsSL https://weirdtions.github.io/kotozumi/kotozumi.gpg -o /tmp/kotozumi.gpg
-sudo install -Dm644 /tmp/kotozumi.gpg /usr/share/keyrings/kotozumi.gpg
-echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/kotozumi.gpg] https://weirdtions.github.io/kotozumi stable main' | sudo tee /etc/apt/sources.list.d/kotozumi.list
+<h1>Kotozumi 言積み</h1><p>Ubuntu &amp; Debian · amd64 · public key <code>$fingerprint</code></p>
+<pre>curl -fsSL https://weirdtions.github.io/kotozumi/kotozumi.gpg | sudo tee /usr/share/keyrings/kotozumi.gpg &gt;/dev/null
+echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/kotozumi.gpg] https://weirdtions.github.io/kotozumi stable main' | sudo tee /etc/apt/sources.list.d/kotozumi.list &gt;/dev/null
 sudo apt update &amp;&amp; sudo apt install kotozumi</pre>
-<a href="https://github.com/Weirdtions/kotozumi">Proyecto y documentación</a></html>
+<a href="https://github.com/Weirdtions/kotozumi">Project &amp; documentation</a></html>
 HTML

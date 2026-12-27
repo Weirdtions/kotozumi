@@ -3,7 +3,7 @@ description: Install native build dependencies, Rust and locked frontend package
 runs:
   using: composite
   steps:
-    - name: Dependencias de Tauri en Ubuntu
+    - name: Install Tauri dependencies on Ubuntu
       if: runner.os == 'Linux'
       shell: bash
       run: |

@@ -19,7 +19,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: release
-        name: Validar versión y reservar un único borrador
+        name: Validate version and reserve a single draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -27,7 +27,7 @@ jobs:
           version=$(python3 scripts/check-version.py)
           tag="v$version"
           if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "$tag" ]]; then
-            echo "::error::El tag debe ser $tag"; exit 1
+            echo "::error::Tag must match $tag"; exit 1
           fi
           if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
             test "$(git rev-list -1 "$tag")" = "$(git rev-parse HEAD)"
@@ -38,15 +38,15 @@ jobs:
             0)
               id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
                 -f tag_name="$tag" -f name="Kotozumi $tag" -f target_commitish="$GITHUB_SHA" \
-                -F draft=true -f body="Kotozumi 言積み · Linux amd64 y Windows x64" --jq .id)
+                -F draft=true -f body="Kotozumi 言積み · Linux amd64 and Windows x64" --jq .id)
               ;;
             1)
               jq -e '.[0].draft == true' <<< "$existing" >/dev/null || {
-                echo "::error::La versión ya está publicada"; exit 1;
+                echo "::error::Version $tag is already published"; exit 1;
               }
               id=$(jq -r '.[0].id' <<< "$existing")
               ;;
-            *) echo "::error::Hay varios borradores para $tag"; exit 1 ;;
+            *) echo "::error::Multiple draft releases exist for $tag"; exit 1 ;;
           esac
           echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -80,7 +80,7 @@ jobs:
     needs: [draft, bundle]
     runs-on: ubuntu-22.04
     steps:
-      - name: Comprobar los cuatro instaladores del borrador
+      - name: Verify all four installers are attached to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           ID: ${{ needs.draft.outputs.id }}
@@ -93,4 +93,4 @@ jobs:
             jq -e --arg name "Kotozumi_${TAG#v}_$suffix" \
               'any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)' draft.json
           done
-          echo "Revisa el [borrador $TAG]($(jq -r .html_url draft.json)) antes de publicarlo." >> "$GITHUB_STEP_SUMMARY"
+          echo "Review [draft $TAG]($(jq -r .html_url draft.json)) before publishing." >> "$GITHUB_STEP_SUMMARY"

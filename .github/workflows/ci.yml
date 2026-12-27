@@ -21,7 +21,7 @@ jobs:
         working-directory: src-tauri
       - run: cargo test
         working-directory: src-tauri
-      - name: Comprobar empaquetado
+      - name: Validate packaging scripts and version
         if: runner.os == 'Linux'
         run: |
           bash -n packaging/arch/PKGBUILD

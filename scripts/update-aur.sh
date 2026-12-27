@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# != 2 || ! $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! $2 =~ ^[[:xdigit:]]{64}$ || $2 =~ ^0+$ ]]; then
-    echo "Uso: $0 VERSION SHA256 (sin prefijo v)" >&2
+    echo "Usage: $0 VERSION SHA256 (without leading 'v')" >&2
     exit 2
 fi
 cd "$(dirname "$0")/../packaging/aur/kotozumi-bin"

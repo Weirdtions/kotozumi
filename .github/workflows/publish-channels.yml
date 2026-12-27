@@ -5,7 +5,7 @@ name: Publish channels
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag publicado (vacío para la última versión estable)
+        description: Published release tag (leave empty for the latest stable release)
         required: false
         type: string
 permissions:
@@ -23,7 +23,7 @@ jobs:
       ENABLED: ${{ secrets.GPG_PRIVATE_KEY != '' }}
     steps:
       - if: env.ENABLED != 'true'
-        run: echo 'APT omitido. Falta GPG_PRIVATE_KEY.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'APT skipped (GPG_PRIVATE_KEY secret is not configured).' >> "$GITHUB_STEP_SUMMARY"
       - if: env.ENABLED == 'true'
         uses: actions/checkout@v4
         with:
@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/published-release.sh apt
       - if: env.ENABLED == 'true'
-        name: Preparar gh-pages y herramientas APT
+        name: Prepare gh-pages branch and APT tools
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -52,14 +52,14 @@ jobs:
             test "$?" -eq 2
           fi
       - if: env.ENABLED == 'true'
-        name: Generar índices y verificar las dos firmas
+        name: Generate APT metadata and verify GPG signatures
         env:
           DEB: ${{ steps.release.outputs.deb }}
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: scripts/build-apt.sh "$DEB" "$RUNNER_TEMP/pages"
       - if: env.ENABLED == 'true'
-        name: Subir el repositorio y solicitar la compilación de Pages
+        name: Push APT repository and trigger GitHub Pages build
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
@@ -74,7 +74,7 @@ jobs:
           if gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.source.branch' 2>/dev/null | grep -qx gh-pages; then
             gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
           else
-            echo 'APT firmado en gh-pages. Activa Pages desde gh-pages / (root) y repite este job.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Signed APT repo pushed to gh-pages. Enable GitHub Pages from gh-pages / (root) and re-run this job.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
   publish-aur:
@@ -86,7 +86,7 @@ jobs:
       ENABLED: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}
     steps:
       - if: env.ENABLED != 'true'
-        run: echo 'AUR omitido. Falta AUR_SSH_PRIVATE_KEY.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'AUR skipped (AUR_SSH_PRIVATE_KEY secret is not configured).' >> "$GITHUB_STEP_SUMMARY"
       - if: env.ENABLED == 'true'
         uses: actions/checkout@v4
         with:
@@ -97,13 +97,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/published-release.sh aur
       - if: env.ENABLED == 'true'
-        name: Actualizar PKGBUILD y .SRCINFO con el SHA256 publicado
+        name: Update PKGBUILD and .SRCINFO with published SHA256
         env:
           VERSION: ${{ steps.release.outputs.version }}
           SHA256: ${{ steps.release.outputs.sha256 }}
         run: scripts/update-aur.sh "$VERSION" "$SHA256"
       - if: env.ENABLED == 'true'
-        name: Publicar kotozumi-bin por SSH
+        name: Publish kotozumi-bin over SSH
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           VERSION: ${{ steps.release.outputs.version }}
@@ -118,7 +118,7 @@ jobs:
       ENABLED: ${{ secrets.WINGET_TOKEN != '' }}
     steps:
       - if: env.ENABLED != 'true'
-        run: echo 'WinGet omitido. Falta WINGET_TOKEN.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Winget skipped (WINGET_TOKEN secret is not configured).' >> "$GITHUB_STEP_SUMMARY"
       - if: env.ENABLED == 'true'
         uses: actions/checkout@v4
         with:

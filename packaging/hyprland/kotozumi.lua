@@ -1,4 +1,4 @@
--- Para configuraciones Lua de Hyprland. Carga solo una de las variantes.
+-- For Hyprland Lua configurations (v0.57+). Enable only one variant at a time.
 hl.window_rule({
     name = "kotozumi-reader-panel",
     match = { title = "^(Kotozumi Reader)$" },
@@ -10,7 +10,7 @@ hl.window_rule({
     opacity = "0.94 0.88",
     rounding = 10,
 })
--- Ajusta size y move para dejar espacio a Waybar o Quickshell.
+-- Adjust `size` and `move` to leave space for Waybar or Quickshell.
 -- hl.window_rule({ match = { title = "^(Kotozumi Reader)$" }, tile = true, workspace = "8 silent", no_initial_focus = true })
 -- hl.window_rule({ match = { title = "^(Kotozumi Reader)$" }, workspace = "special:kotozumi silent", no_initial_focus = true })
 -- hl.bind("SUPER + R", hl.dsp.workspace.toggle_special("kotozumi"))
