@@ -1,19 +1,19 @@
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Sun, 27 Dec 2026 03:56:09 +0000
+Date: Sun, 27 Dec 2026 05:14:54 +0000
 Label: Kotozumi
 Origin: Kotozumi
 Suite: stable
 MD5Sum:
- 44490ffdb343cdaff6cd079e91138424              634 main/binary-amd64/Packages
- 0410aed492c1c7f12f410c9c46a1cf4f              433 main/binary-amd64/Packages.gz
+ 351f792935c2fd9a7ac2f43f11f783ed             1268 main/binary-amd64/Packages
+ 365a07436168545a508938c63c8bd214              551 main/binary-amd64/Packages.gz
 SHA1:
- 9bd6b3056f266dd251cc2ff835f85ba7a009fcda              634 main/binary-amd64/Packages
- 283803234cc89ba19d4ff78f07eb298dd880c688              433 main/binary-amd64/Packages.gz
+ 8156b4ddef9abb8d7019c588dc464984709dfe74             1268 main/binary-amd64/Packages
+ ab7a8bb97dcd500c35af21f9bcd72c61c5fc579e              551 main/binary-amd64/Packages.gz
 SHA256:
- d74b3ee21437f0d50a593be1a0307a9d1b0df592ec23ac4cf0e7fe780381a360              634 main/binary-amd64/Packages
- 91fb96e09a761e9fdafc2da567b36d42a0b88c4a702a643e79d812a159fe9897              433 main/binary-amd64/Packages.gz
+ 1f5fc069938ea5385a6d6853be0987bed3e6e0ac76cb5fdd57ee6d94ce4fc2d1             1268 main/binary-amd64/Packages
+ 1cfacecb8128d48e20d919c28daf42e537f3956b7c3d9caaadfd227c59150e70              551 main/binary-amd64/Packages.gz
 SHA512:
- 63e1d3b045de3f3f0ef717ce60d3cfadc2a999c14a8e0e13fd15831ba8f59251a51bb1bbc9abc28a06b0a29b7458ab930b0ced6c0084b8b070f7e11c75f0825d              634 main/binary-amd64/Packages
- a4bfb7d6a161730afd4a63d6d8b4b18456c4a0735aaf512a6b15b89b69b21143a7424cad15aea8e68bc5a50295ef58a2ef1c3b39fb89360efa1aab5aeb959c96              433 main/binary-amd64/Packages.gz
+ 6f077c94e4a7253f269b86da4a52b4ab5f850fdbc681b7fa986c0121e91ad837ea955ca80f52cb4e4d67518e6699ebebd51461903803299a4dc4ab683b272dd7             1268 main/binary-amd64/Packages
+ 614c5b667702e2c8fbbb34a3fc3f3ccadeae4d2d7f4285042c823396fb56dc35111d22ab0a39e7a209865f4c529bd17d58a7c65449c078ba265b975e789ff794              551 main/binary-amd64/Packages.gz
