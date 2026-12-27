@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -14,7 +14,7 @@ import {
 import { CoverArtwork } from "../../components/CoverArtwork";
 import { useI18n } from "../../i18n";
 import { describeDifficulty, formatCharCount, formatCoverage } from "../../lib/format";
-import { api, dialogs, toAppError } from "../../lib/tauri";
+import { api, dialogs, engine, type SteamGame, toAppError } from "../../lib/tauri";
 import { useLibraryStore } from "../../store/useLibraryStore";
 import type { JitenDeckPreview, Vn, VnInput } from "../../types/models";
 
@@ -31,6 +31,13 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
   const createVn = useLibraryStore((s) => s.createVn);
   const updateVn = useLibraryStore((s) => s.updateVn);
 
+  const [steamId, setSteamId] = useState<number | null>(null);
+  const [autoHook, setAutoHook] = useState(true);
+  const [games, setGames] = useState<SteamGame[]>([]);
+  const [showSteam, setShowSteam] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const [arch, setArch] = useState("");
   const [exePath, setExePath] = useState("");
   const [title, setTitle] = useState("");
   const [titleWasManual, setTitleWasManual] = useState(false);
@@ -42,6 +49,7 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
   const [vndbId, setVndbId] = useState<string | null>(null);
   const [selectedDeck, setSelectedDeck] = useState<JitenDeckPreview | null>(null);
 
+  const searchGeneration = useRef(0);
   const [jitenQuery, setJitenQuery] = useState("");
   const [jitenResults, setJitenResults] = useState<JitenDeckPreview[]>([]);
   const [searchingJiten, setSearchingJiten] = useState(false);
@@ -53,7 +61,23 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    setArch("");
+    if (open && exePath) void engine.detect(exePath).then(value => {
+      if (active) setArch(value);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [exePath, open]);
+
+  useEffect(() => {
     if (!open) return;
+    setSteamId(editingVn?.steamAppId ?? null);
+    setAutoHook(editingVn?.autoHook ?? true);
+    searchGeneration.current++;
+    setSearchingJiten(false);
+    setFilter("");
+    setShowSteam(false);
+    setGames([]);
 
     if (editingVn) {
       setExePath(editingVn.exePath);
@@ -100,6 +124,8 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
     try {
       const picked = await dialogs.pickExecutable(!isLinuxCompat);
       if (!picked) return;
+      if (steamId) setWinePrefix("");
+      setSteamId(null);
       setExePath(picked);
       setFormError(null);
 
@@ -127,8 +153,11 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
     }
   };
 
-  const handleSearchJiten = async () => {
-    const q = jitenQuery.trim();
+  const handleSearchJiten = async (query = jitenQuery) => {
+    const generation = ++searchGeneration.current;
+    const q = query.trim();
+    setJitenResults([]);
+    setSearchingJiten(false);
     if (q.length < 2) {
       setJitenError(t("vnModal.searchMinError"));
       return;
@@ -138,12 +167,13 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
     setJitenSearched(true);
     try {
       const results = await api.jitenSearch(q);
-      setJitenResults(results);
+      if (generation === searchGeneration.current) setJitenResults(results);
     } catch (err) {
+      if (generation !== searchGeneration.current) return;
       setJitenResults([]);
       setJitenError(toAppError(err).message);
     } finally {
-      setSearchingJiten(false);
+      if (generation === searchGeneration.current) setSearchingJiten(false);
     }
   };
 
@@ -182,6 +212,7 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
       title: title.trim(),
       originalTitle: originalTitle.trim() || null,
       exePath: exePath.trim(),
+      autoHook, steamAppId: steamId,
       launchArgs: launchArgs.trim() || null,
       winePrefix: isLinuxCompat ? winePrefix.trim() || null : null,
       wineBinary: isLinuxCompat ? wineBinary.trim() || null : null,
@@ -201,6 +232,22 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
       setFormError(toAppError(err).message);
       setSubmitting(false);
     }
+  };
+
+  const selectedGame = games.find(g => g.appId === steamId);
+  const results = games.filter(g => g.name.toLowerCase().includes(filter.trim().toLowerCase()));
+  const importGame = (game: SteamGame) => {
+    setSteamId(game.appId);
+    setTitle(game.name);
+    setTitleWasManual(true);
+    setWinePrefix(game.prefix ?? "");
+    setWineBinary("");
+    setExePath(game.executables[0] ?? "");
+    setShowSteam(false);
+    setOriginalTitle("");
+    handleUnlinkDeck();
+    setJitenQuery(game.name);
+    void handleSearchJiten(game.name);
   };
 
   const existingLinkedPreview =
@@ -251,16 +298,46 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
               </div>
             )}
 
+            <div className="space-y-2 text-xs">
+              <button type="button" disabled={scanning} className="rounded-lg border border-amber-accent/40 px-3 py-2 text-amber-soft hover:bg-amber-accent/10"
+                onClick={async () => {
+                  setShowSteam(!showSteam);
+                  if (showSteam) return;
+                  setScanning(true);
+                  try { setGames(await engine.scan()); }
+                  catch (e) { setFormError(toAppError(e).message); }
+                  finally { setScanning(false); }
+                }}>{scanning ? t("common.detecting") : t("engine.steam")}</button>
+              {steamId && <span className="ml-3 text-washi-400">Steam · {steamId}</span>}
+              {showSteam && !scanning && <div className="rounded-xl border border-white/10 bg-ink-950 p-2">
+                <input type="search" autoFocus placeholder={t("engine.search")} value={filter}
+                  onChange={e => setFilter(e.target.value)} onKeyDown={e => {if(e.key==="Enter") e.preventDefault()}}
+                  className="mb-1 w-full rounded bg-ink-850 px-3 py-2"/>
+                <div className="max-h-48 overflow-auto">
+                  {!results.length && <p className="p-3 text-washi-400">{t("engine.none")}</p>}
+                  {results.map(g => <button key={g.appId} type="button" disabled={!g.executables.length}
+                    onClick={() => importGame(g)} className="block w-full rounded px-3 py-2 text-left hover:bg-ink-800 disabled:opacity-50">
+                    {g.name}<span className="block truncate text-[11px] text-washi-500">{g.executables[0] ?? t("engine.missingExe")}</span>
+                  </button>)}
+                </div>
+              </div>}
+              {selectedGame && selectedGame.executables.length > 1 && <select className="w-full rounded-lg bg-ink-950 p-2"
+                value={exePath} onChange={e => setExePath(e.target.value)}>
+                {selectedGame.executables.map(path => <option key={path} value={path}>{path}</option>)}
+              </select>}
+              {selectedGame?.prefix && !selectedGame.prefixExists && <p className="text-amber-soft">{t("engine.protonMissing")}</p>}
+              <label className="flex items-center gap-2 text-washi-300"><input type="checkbox" checked={autoHook} onChange={e => setAutoHook(e.target.checked)}/>{t("engine.vn")}</label>
+            </div>
             {/* Executable picker */}
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-washi-300">
-                {t("vnModal.exeLabel")} <span className="text-amber-soft">*</span>
+                {t("vnModal.exeLabel")} {arch && <span className="text-teal-300">· {arch === "unknown" ? t("engine.unknown") : arch}</span>} <span className="text-amber-soft">*</span>
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={exePath}
-                  onChange={(e) => setExePath(e.target.value)}
+                  onChange={(e) => { if (steamId) setWinePrefix(""); setSteamId(null); setExePath(e.target.value); }}
                   placeholder={
                     isLinuxCompat ? t("vnModal.exePlaceholderLinux") : t("vnModal.exePlaceholderWin")
                   }

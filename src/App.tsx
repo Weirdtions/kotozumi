@@ -1,14 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { translate } from "./i18n";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { Sidebar, type AppView } from "./components/Sidebar";
 import { ToastContainer } from "./components/ToastContainer";
 import { LibraryView } from "./features/library/LibraryView";
-import { OnboardingModal } from "./features/onboarding/OnboardingModal";
+
 import { ReaderWindow } from "./features/reader";
-import { SettingsView } from "./features/settings/SettingsView";
-import { StatsView } from "./features/stats";
-import { events, isReaderWindow } from "./lib/tauri";
+
+import { engine, engineMessage, events, isReaderWindow } from "./lib/tauri";
 import { useLibraryStore } from "./store/useLibraryStore";
+
+const OnboardingModal = lazy(async () => ({
+  default: (await import("./features/onboarding/OnboardingModal")).OnboardingModal,
+}));
+const SettingsView = lazy(async () => ({
+  default: (await import("./features/settings/SettingsView")).SettingsView,
+}));
+const StatsView = lazy(async () => ({ default: (await import("./features/stats")).StatsView }));
 
 function MainApp() {
   const [view, setView] = useState<AppView>("library");
@@ -36,6 +44,13 @@ function MainApp() {
     const unlisteners: Array<() => void> = [];
 
     void Promise.all([
+      engine.error((message) =>
+        useLibraryStore.getState().pushToast({
+          tone: "error",
+          title: translate("onboarding.step2.title"),
+          detail: engineMessage(message),
+        }),
+      ),
       events.onSessionUpdated(handleSessionEvent),
       events.onRefreshProgress(handleRefreshProgress),
       events.onSettingsUpdated(handleSettingsUpdated),
@@ -75,25 +90,27 @@ function MainApp() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-ink-950 text-washi-100">
-      <Sidebar
-        activeView={view}
-        onSelectView={setView}
-        onOpenHelp={() => openOnboarding(1)}
-      />
+      <Sidebar activeView={view} onSelectView={setView} onOpenHelp={() => openOnboarding(1)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {view === "library" ? (
-          <LibraryView onOpenSettings={() => setView("settings")} />
-        ) : view === "stats" ? (
-          <StatsView />
-        ) : (
-          <SettingsView onOpenOnboarding={() => openOnboarding(1)} />
-        )}
+        <Suspense fallback={null}>
+          {view === "library" ? (
+            <LibraryView onOpenSettings={() => setView("settings")} />
+          ) : view === "stats" ? (
+            <StatsView />
+          ) : (
+            <SettingsView onOpenOnboarding={() => openOnboarding(1)} />
+          )}
+        </Suspense>
       </div>
-      <OnboardingModal
-        open={onboardingOpen}
-        initialStep={onboardingStep}
-        onClose={() => setOnboardingOpen(false)}
-      />
+      {onboardingOpen && (
+        <Suspense fallback={null}>
+          <OnboardingModal
+            open={onboardingOpen}
+            initialStep={onboardingStep}
+            onClose={() => setOnboardingOpen(false)}
+          />
+        </Suspense>
+      )}
       <ToastContainer />
     </div>
   );

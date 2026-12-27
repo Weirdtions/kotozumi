@@ -45,6 +45,10 @@ pub struct Vn {
     pub original_title: Option<String>,
     pub reading_status: String,
     pub exe_path: String,
+    pub steam_app_id: Option<i64>,
+    pub launch_mode: String,
+    pub architecture: String,
+    pub auto_hook: bool,
     pub launch_args: Option<String>,
     pub wine_prefix: Option<String>,
     pub wine_binary: Option<String>,
@@ -70,6 +74,8 @@ pub struct Vn {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct VnInput {
+    pub steam_app_id: Option<i64>,
+    pub auto_hook: Option<bool>,
     pub title: String,
     pub original_title: Option<String>,
     pub reading_status: Option<String>,
@@ -110,6 +116,8 @@ impl VnInput {
         Ok(Self {
             title,
             exe_path,
+            steam_app_id: self.steam_app_id.filter(|n| (1..=u32::MAX as i64).contains(n)),
+            auto_hook: self.auto_hook,
             original_title: opt(self.original_title),
             reading_status: Some(normalize_reading_status(self.reading_status.as_deref())),
             launch_args: opt(self.launch_args),

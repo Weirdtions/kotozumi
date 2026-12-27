@@ -82,6 +82,7 @@ impl SessionTracker {
 }
 
 pub struct AppState {
+    pub hooker: crate::hooker::HookerManager,
     pub recorder: crate::audio::Recorder,
     pub mining: Mutex<crate::mining::Settings>,
     pub mine_lock: tokio::sync::Mutex<()>,
@@ -127,6 +128,7 @@ impl AppState {
         let telemetry = TelemetryCoordinator::new(settings.afk_timeout_secs);
 
         Ok(Self {
+            hooker: Default::default(),
             recorder: Default::default(),
             mining: Mutex::new(repo.mining_settings().await?),
             mine_lock: Default::default(),

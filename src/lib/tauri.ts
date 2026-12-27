@@ -329,3 +329,37 @@ export const mining = {
     cb: (e: { expression: string; reading: string; state: KnownState }) => void,
   ) => listen<Parameters<typeof cb>[0]>("word-mined", (e) => cb(e.payload)),
 };
+
+export interface SteamGame {
+  appId: number;
+  name: string;
+  installDir: string;
+  executables: string[];
+  prefix: string | null;
+  prefixExists: boolean;
+  proton: string | null;
+  steamRoot: string;
+}
+export interface EngineStatus { enabled: boolean; x64: boolean; x86: boolean; port: number }
+export const engine = {
+  setVn: (id: number, enabled: boolean) => call<void>("set_vn_auto_hook", { id, enabled }),
+  scan: () => call<SteamGame[]>("scan_steam"),
+  detect: (path: string) => call<string>("detect_pe", { path }),
+  status: () => call<EngineStatus>("hooker_status"),
+  configure: (enabled: boolean, port: number) => call<void>("configure_hooker", { enabled, port }),
+  install: (arch: string) => call<void>("install_hooker", { arch }),
+  open: (arch: string) => call<void>("open_hooker_folder", { arch }),
+  restart: (id: number) => call<void>("restart_hooker", { id }),
+  progress: (fn: (value: [string, number]) => void) =>
+    listen<[string, number]>("hooker:install-progress", e => fn(e.payload)),
+  changed: (fn: () => void) => listen("hooker:changed", fn),
+  error: (fn: (msg: string) => void) => listen<string>("hooker:error", e => fn(e.payload)),
+};
+export function engineMessage(message: string) {
+  switch (message) {
+    case "protonMissing": case "steamMissing": case "steamTimeout": case "steamRunning":
+    case "engineBusy": case "engineFailed": case "noGame": case "portBusy":
+      return translate(`engine.${message}`);
+    default: return message;
+  }
+}

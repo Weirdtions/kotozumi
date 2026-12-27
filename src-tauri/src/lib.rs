@@ -10,6 +10,8 @@
 //! * `sync`         — deterministic multi-device sync (GitHub Gist + Folder) & portable backups
 //! * `commands`     — thin Tauri command handlers per domain
 
+pub mod games;
+pub mod hooker;
 pub mod audio;
 pub mod commands;
 pub mod db;
@@ -103,6 +105,14 @@ pub fn run() {
             commands::jiten::jiten_search,
             commands::jiten::refresh_vn_metadata,
             commands::jiten::refresh_library_metadata,
+            hooker::hooker_status,
+            hooker::install_hooker,
+            hooker::configure_hooker,
+            hooker::set_vn_auto_hook,
+            hooker::open_hooker_folder,
+            hooker::restart_hooker,
+            hooker::scan_steam,
+            hooker::detect_pe,
             commands::launcher::launch_vn,
             commands::launcher::get_running_vns,
             commands::reader::open_reader_window,

@@ -1,3 +1,4 @@
+import { TextEngine } from "../../components/TextEngine";
 import {
   useCallback,
   useEffect,
@@ -8,7 +9,7 @@ import {
 import { ArrowDown, BookOpenCheck, ChevronDown, Radio, X } from "lucide-react";
 
 import { useI18n } from "../../i18n";
-import { api, events } from "../../lib/tauri";
+import { api, events, engine, engineMessage } from "../../lib/tauri";
 import { detectWsPreset, WS_PRESETS } from "../../lib/wsPresets";
 import { useDictionary } from "./DictionaryPopup";
 import { ReaderLineItem } from "./ReaderLineItem";
@@ -20,6 +21,7 @@ const AUTO_SCROLL_THRESHOLD_PX = 56;
 
 export function ReaderWindow() {
   const { t } = useI18n();
+  const telemetry = useReaderStore(s => s.telemetry);
   const lines = useReaderStore((s) => s.lines);
   const dict = useDictionary(lines);
   const settings = useReaderStore((s) => s.settings);
@@ -50,6 +52,7 @@ export function ReaderWindow() {
     const unlisteners: Array<() => void> = [];
 
     void Promise.all([
+      engine.error(msg => useReaderStore.setState({errorMessage: engineMessage(msg)})),
       events.onTexthookStatusChanged(setWsStatus),
       events.onReaderLineReceived(appendLine),
       events.onTelemetryUpdated(setTelemetry),
@@ -119,10 +122,13 @@ export function ReaderWindow() {
         </button>
       )}
       <TelemetryHud />
+      {telemetry.source === "launcher" && telemetry.linesRead === 0 && lines.length > 0 && (
+        <TextEngine mode="reader" gameId={telemetry.vnId}/>
+      )}
 
       {errorMessage && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-rose-500/30 bg-rose-950/45 px-3.5 py-2 text-xs text-rose-200">
-          <span className="truncate">{errorMessage}</span>
+          <span className="break-words">{errorMessage}</span>
           <button
             type="button"
             onClick={clearError}
@@ -151,7 +157,7 @@ export function ReaderWindow() {
               ))}
             </div>
           ) : lines.length === 0 ? (
-            <div className="flex h-full min-h-[280px] flex-col items-center justify-center px-5 py-4 text-center">
+            <div className="flex min-h-full flex-col items-center justify-center px-5 py-4 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-accent/25 bg-ink-900 text-amber-soft">
                 <Radio className="h-5 w-5" />
               </div>
@@ -164,6 +170,7 @@ export function ReaderWindow() {
               <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-washi-500">
                 {t("reader.waitingFriendlyDesc")}
               </p>
+              <TextEngine mode="reader" gameId={telemetry.source === "launcher" ? telemetry.vnId : null} />
               <code className="mt-2 rounded-lg border border-white/[0.07] bg-ink-900 px-2 py-0.5 font-mono text-[11px] text-washi-300">
                 {wsStatus.url}
               </code>
@@ -178,6 +185,8 @@ export function ReaderWindow() {
                 <span>{t("reader.howToConnectBtn")}</span>
               </button>
 
+              <details className="mt-4 w-full max-w-xs text-xs text-washi-300">
+                <summary className="cursor-pointer">{t("engine.advanced")}</summary>
               {/* Action 2: Quick WebSocket preset switcher without leaving the Reader */}
               <div className="mt-4 w-full max-w-xs rounded-xl border border-white/[0.07] bg-ink-900/80 p-3 text-left">
                 <p className="text-[11px] font-medium text-washi-300">
@@ -207,6 +216,7 @@ export function ReaderWindow() {
                 </div>
               </div>
 
+              </details>
               {/* Collapsible raw technical details */}
               {wsStatus.message && (
                 <details className="mt-3 w-full max-w-xs rounded-xl border border-white/[0.07] bg-ink-900/60 px-3 py-2 text-left">

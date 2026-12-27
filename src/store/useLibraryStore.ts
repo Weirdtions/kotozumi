@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { DEFAULT_LANGUAGE, translate, useI18nStore } from "../i18n";
-import { api, syncApi, toAppError } from "../lib/tauri";
+import { api, syncApi, engineMessage, toAppError } from "../lib/tauri";
 import type {
   AppInfo,
   AppSettings,
@@ -66,6 +66,7 @@ let nextToastId = 1;
 interface LibraryState {
   vns: Vn[];
   filter: VnFilter;
+  launching: Record<number, boolean>;
   running: Record<number, RunningGame>;
   platform: PlatformInfo | null;
   appInfo: AppInfo | null;
@@ -113,6 +114,7 @@ interface LibraryState {
 export const useLibraryStore = create<LibraryState>((set, get) => ({
   vns: [],
   filter: { ...DEFAULT_FILTER },
+  launching: {},
   running: {},
   platform: null,
   appInfo: null,
@@ -338,6 +340,8 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 
   launchVn: async (id) => {
+    if (get().launching[id]) return;
+    set(s => ({launching: {...s.launching, [id]: true}}));
     try {
       const game = await api.launchVn(id);
       set((s) => ({ running: { ...s.running, [id]: game } }));
@@ -346,8 +350,10 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       get().pushToast({
         tone: "error",
         title: translate("toast.launchError"),
-        detail: e.message,
+        detail: engineMessage(e.message),
       });
+    } finally {
+      set(s => ({launching: {...s.launching, [id]: false}}));
     }
   },
 

@@ -1,3 +1,4 @@
+import { TextEngine } from "../../components/TextEngine";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
@@ -24,7 +25,7 @@ import {
 
 import { DarkSelect } from "../../components/DarkSelect";
 import { useI18n } from "../../i18n";
-import { api, dictionary, mining, toAppError } from "../../lib/tauri";
+import { api, dictionary, engine, mining, toAppError } from "../../lib/tauri";
 import { detectWsPreset, WS_PRESETS, type WsPresetId } from "../../lib/wsPresets";
 import { useLibraryStore } from "../../store/useLibraryStore";
 import type {
@@ -134,7 +135,12 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
       })
       .catch(() => {});
     void mining.settings().then(setMiningCfg).catch(() => {});
-  }, [open, initialStep, platform?.usesCompatLayer, settings.texthookWsUrl]);
+  }, [open, initialStep, platform?.usesCompatLayer]);
+
+  useEffect(() => {
+    setWsUrl(settings.texthookWsUrl);
+    setWsPreset(detectWsPreset(settings.texthookWsUrl));
+  }, [settings.texthookWsUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -173,6 +179,9 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
   };
 
   const handleSelectPreset = async (presetId: WsPresetId) => {
+    // Picking an external preset opts out of the managed service on the next launch.
+    const current = await engine.status();
+    if (current.enabled) await engine.configure(false, current.port);
     setWsPreset(presetId);
     setProbeResult(null);
     if (presetId === "custom") return;
@@ -471,6 +480,9 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
             {/* STEP 2 — Texthooker setup (Linux/Windows tabs + presets + live test) */}
             {step === 2 && (
               <div className="space-y-4">
+                <TextEngine mode="guide" />
+                <details className="space-y-4">
+                  <summary className="cursor-pointer py-2 text-xs text-washi-300 hover:text-amber-soft">{t("engine.advanced")}</summary>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-washi-300">{t("onboarding.step2.subtitle")}</p>
                   <div className="inline-flex rounded-xl border border-white/10 bg-ink-900 p-1">
@@ -670,6 +682,7 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
                     )}
                   </div>
                 </div>
+                </details>
               </div>
             )}
 

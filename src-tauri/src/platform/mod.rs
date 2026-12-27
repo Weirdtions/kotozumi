@@ -69,6 +69,7 @@ pub struct PlatformInfo {
 }
 
 pub trait PlatformRuntime: capture::Capture + Send + Sync + 'static {
+    fn steam_roots(&self) -> Vec<PathBuf>;
     fn info(&self) -> PlatformInfo;
 
     /// Builds (without spawning) the OS command for a launch spec.
@@ -154,6 +155,104 @@ pub fn split_args(input: &str) -> Result<Vec<String>, PlatformError> {
         args.push(current);
     }
     Ok(args)
+}
+
+pub fn steam_command(game: &crate::games::steam::Game) -> Command {
+    let mut cmd = if cfg!(windows) {
+        Command::new(game.steam_root.join("steam.exe"))
+    } else if game
+        .steam_root
+        .to_string_lossy()
+        .contains("com.valvesoftware.Steam")
+    {
+        let mut c = Command::new("flatpak");
+        c.args(["run", "com.valvesoftware.Steam"]);
+        c
+    } else {
+        Command::new("steam")
+    };
+    cmd.arg("-applaunch").arg(game.app_id.to_string());
+    cmd
+}
+pub fn open_folder(path: &Path) -> io::Result<()> {
+    Command::new(if cfg!(windows) {
+        "explorer.exe"
+    } else {
+        "xdg-open"
+    })
+    .arg(path)
+    .spawn()?;
+    Ok(())
+}
+pub fn isolate(cmd: &mut Command) {
+    #[cfg(unix)]
+    cmd.process_group(0);
+    #[cfg(not(unix))]
+    let _ = cmd;
+}
+pub async fn stop(child: &mut Child) {
+    if !matches!(child.try_wait(), Ok(None)) {
+        return;
+    }
+    #[cfg(unix)]
+    if let Some(pid) = child.id() {
+        // This group was created exclusively for our own managed child.
+        unsafe {
+            libc::kill(-(pid as i32), libc::SIGTERM);
+        }
+        if tokio::time::timeout(std::time::Duration::from_secs(2), child.wait())
+            .await
+            .is_ok()
+        {
+            return;
+        }
+        unsafe {
+            libc::kill(-(pid as i32), libc::SIGKILL);
+        }
+    }
+    #[cfg(windows)]
+    if let Some(pid) = child.id() {
+        windows::request_close(pid);
+        if tokio::time::timeout(std::time::Duration::from_secs(2), child.wait())
+            .await
+            .is_ok()
+        {
+            return;
+        }
+    }
+    let _ = child.kill().await;
+}
+
+pub fn copy_wine_env(cmd: &mut Command, pid: Option<u32>) {
+    #[cfg(target_os = "linux")]
+    if let Some(data) = pid.and_then(|p| std::fs::read(format!("/proc/{p}/environ")).ok()) {
+        for pair in String::from_utf8_lossy(&data).split('\0') {
+            if let Some((key, val)) = pair.split_once('=') {
+                if matches!(key, "WINESERVER" | "WINELOADER" | "WINEFSYNC" | "WINEESYNC") {
+                    cmd.env(key, val);
+                }
+            }
+        }
+    }
+    let _ = (cmd, pid);
+}
+
+#[cfg(test)]
+pub fn test_child() -> Child {
+    let mut cmd = if cfg!(windows) {
+        let mut c = Command::new("ping.exe");
+        c.args(["-n", "15", "127.0.0.1"]);
+        c
+    } else {
+        let mut c = Command::new("sleep");
+        c.arg("15");
+        c
+    };
+    isolate(&mut cmd);
+    cmd.stdout(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap()
 }
 
 #[cfg(test)]

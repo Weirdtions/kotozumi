@@ -1,3 +1,5 @@
+import { engine, engineMessage, toAppError } from "../../lib/tauri";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { History, Pin, Plug, PlugZap, RefreshCw, Type, Unplug } from "lucide-react";
 
@@ -50,6 +52,7 @@ export const READER_FONT_STACKS: Record<string, { labelKey: TranslationKey; css:
 
 export function ReaderToolbar() {
   const { t } = useI18n();
+  const [restarting, setRestarting] = useState(false);
   const wsStatus = useReaderStore((s) => s.wsStatus);
   const telemetry = useReaderStore((s) => s.telemetry);
   const vns = useReaderStore((s) => s.vns);
@@ -110,6 +113,14 @@ export function ReaderToolbar() {
           <span className="hidden min-[390px]:inline">{t(meta.labelKey)}</span>
         </button>
 
+        {telemetry.source === "launcher" && telemetry.vnId !== null && <button
+          type="button" title={t("engine.retry")} aria-label={t("engine.retry")}
+          className="shrink-0 rounded-lg border border-white/10 bg-ink-850 p-1.5 text-amber-soft disabled:opacity-50"
+          disabled={restarting} onClick={() => {
+            setRestarting(true);
+            void engine.restart(telemetry.vnId!).catch(e => useReaderStore.setState({errorMessage: engineMessage(toAppError(e).message)}))
+              .finally(() => setRestarting(false));
+          }}><RotateCcw size={14} className={restarting ? "animate-spin" : ""}/></button>}
         {/* Force reconnect */}
         <button
           type="button"

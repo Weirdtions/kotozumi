@@ -280,6 +280,8 @@ mod tests {
         let vn = repo_a
             .create_vn(&VnInput {
                 title: "White Album 2".into(),
+                steam_app_id: Some(123456),
+                auto_hook: Some(false),
                 exe_path: "/mnt/games/WA2/WA2.exe".into(),
                 launch_args: Some("--secret-local-arg".into()),
                 wine_prefix: Some("/home/user/.wine-wa2-prefix".into()),
@@ -318,6 +320,7 @@ mod tests {
             "umu-run-local",
             "local-default-prefix",
             "local-global-arg",
+            "steamAppId", "architecture", "autoHook", "launchMode",
             "exePath",
             "winePrefix",
             "wineBinary",
@@ -361,6 +364,9 @@ mod tests {
             .unwrap();
 
         let after_vn = repo_a.require_vn(vn.id).await.unwrap();
+        assert_eq!(after_vn.steam_app_id, Some(123456));
+        assert_eq!(after_vn.launch_mode, "steam");
+        assert!(!after_vn.auto_hook);
         assert_eq!(after_vn.title, "White Album 2 — Closing Chapter");
         assert_eq!(after_vn.notes.as_deref(), Some("Synced from Windows"));
         assert_eq!(after_vn.exe_path, "/mnt/games/WA2/WA2.exe");
@@ -378,6 +384,11 @@ mod tests {
             Some("/home/user/.local/share/kotozumi/covers/1.jpg")
         );
         assert_eq!(repo_a.sessions_for_vn(vn.id).await.unwrap().len(), 1);
+
+        repo_a.apply_portable_snapshot(&merged.snapshot, true).await.unwrap();
+        let restored = repo_a.list_vns(&VnFilter::default()).await.unwrap();
+        assert_eq!(restored[0].steam_app_id, Some(123456));
+        assert!(!restored[0].auto_hook);
 
         let after_settings = repo_a.get_settings().await.unwrap();
         assert_eq!(after_settings.ui_language, "ja");

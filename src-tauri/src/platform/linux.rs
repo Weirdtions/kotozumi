@@ -41,9 +41,12 @@ impl RunnerKind {
 pub struct LinuxRuntime;
 
 fn is_windows_binary(exe: &Path) -> bool {
-    exe.extension()
-        .and_then(OsStr::to_str)
-        .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "exe" | "bat" | "msi" | "lnk"))
+    exe.extension().and_then(OsStr::to_str).is_some_and(|e| {
+        matches!(
+            e.to_ascii_lowercase().as_str(),
+            "exe" | "bat" | "msi" | "lnk"
+        )
+    })
 }
 
 fn which(program: &str) -> Option<PathBuf> {
@@ -81,6 +84,18 @@ fn discover_proton_builds() -> Vec<PathBuf> {
 }
 
 impl PlatformRuntime for LinuxRuntime {
+    fn steam_roots(&self) -> Vec<PathBuf> {
+        let Some(home) = std::env::var_os("HOME") else {
+            return vec![];
+        };
+        [
+            ".local/share/Steam",
+            ".steam/steam",
+            ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+        ]
+        .map(|p| Path::new(&home).join(p))
+        .to_vec()
+    }
     fn info(&self) -> PlatformInfo {
         let mut runners: Vec<RunnerOption> = ["wine", "umu-run"]
             .into_iter()
@@ -90,14 +105,16 @@ impl PlatformRuntime for LinuxRuntime {
                 available: which(cmd).is_some(),
             })
             .collect();
-        runners.extend(discover_proton_builds().into_iter().map(|path| RunnerOption {
-            label: path
-                .parent()
-                .and_then(Path::file_name)
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "Proton".into()),
-            command: path.to_string_lossy().into_owned(),
-            available: true,
+        runners.extend(discover_proton_builds().into_iter().map(|path| {
+            RunnerOption {
+                label: path
+                    .parent()
+                    .and_then(Path::file_name)
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "Proton".into()),
+                command: path.to_string_lossy().into_owned(),
+                available: true,
+            }
         }));
         PlatformInfo {
             os: std::env::consts::OS,
@@ -122,7 +139,10 @@ impl PlatformRuntime for LinuxRuntime {
                 cmd.arg("run");
                 if std::env::var_os("STEAM_COMPAT_CLIENT_INSTALL_PATH").is_none() {
                     if let Some(home) = std::env::var_os("HOME") {
-                        cmd.env("STEAM_COMPAT_CLIENT_INSTALL_PATH", PathBuf::from(home).join(".steam/steam"));
+                        cmd.env(
+                            "STEAM_COMPAT_CLIENT_INSTALL_PATH",
+                            PathBuf::from(home).join(".steam/steam"),
+                        );
                     }
                 }
             }
@@ -130,7 +150,11 @@ impl PlatformRuntime for LinuxRuntime {
                 cmd.env("GAMEID", "umu-default");
             }
             if let Some(prefix) = &spec.wine_prefix {
-                let var = if kind == RunnerKind::Proton { "STEAM_COMPAT_DATA_PATH" } else { "WINEPREFIX" };
+                let var = if kind == RunnerKind::Proton {
+                    "STEAM_COMPAT_DATA_PATH"
+                } else {
+                    "WINEPREFIX"
+                };
                 cmd.env(var, prefix);
             }
             cmd.arg(&spec.exe_path);
@@ -140,7 +164,9 @@ impl PlatformRuntime for LinuxRuntime {
             Command::new(&spec.exe_path)
         };
 
-        cmd.args(&spec.args).env("LANG", JA_LOCALE).env("LC_ALL", JA_LOCALE);
+        cmd.args(&spec.args)
+            .env("LANG", JA_LOCALE)
+            .env("LC_ALL", JA_LOCALE);
         if let Some(dir) = working_dir(&spec.exe_path) {
             cmd.current_dir(dir);
         }
@@ -169,7 +195,10 @@ mod tests {
     }
 
     fn args(cmd: &Command) -> Vec<String> {
-        cmd.as_std().get_args().map(|a| a.to_string_lossy().into_owned()).collect()
+        cmd.as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect()
     }
 
     #[test]
@@ -186,7 +215,10 @@ mod tests {
         assert_eq!(env_of(&cmd, "WINEPREFIX").as_deref(), Some("/prefixes/vn"));
         assert_eq!(env_of(&cmd, "LANG").as_deref(), Some("ja_JP.UTF-8"));
         assert_eq!(env_of(&cmd, "LC_ALL").as_deref(), Some("ja_JP.UTF-8"));
-        assert_eq!(cmd.as_std().get_current_dir(), Some(Path::new("/games/Sakura")));
+        assert_eq!(
+            cmd.as_std().get_current_dir(),
+            Some(Path::new("/games/Sakura"))
+        );
     }
 
     #[test]
@@ -199,7 +231,10 @@ mod tests {
         };
         let cmd = LinuxRuntime.build_command(&spec).unwrap();
         assert_eq!(args(&cmd), ["run", "/games/a/game.exe"]);
-        assert_eq!(env_of(&cmd, "STEAM_COMPAT_DATA_PATH").as_deref(), Some("/compat/a"));
+        assert_eq!(
+            env_of(&cmd, "STEAM_COMPAT_DATA_PATH").as_deref(),
+            Some("/compat/a")
+        );
         assert_eq!(env_of(&cmd, "WINEPREFIX"), None);
     }
 
@@ -218,7 +253,10 @@ mod tests {
 
     #[test]
     fn native_binaries_run_directly() {
-        let spec = LaunchSpec { exe_path: "/games/native/start.sh".into(), ..Default::default() };
+        let spec = LaunchSpec {
+            exe_path: "/games/native/start.sh".into(),
+            ..Default::default()
+        };
         let cmd = LinuxRuntime.build_command(&spec).unwrap();
         assert_eq!(cmd.as_std().get_program(), "/games/native/start.sh");
         assert_eq!(env_of(&cmd, "LANG").as_deref(), Some("ja_JP.UTF-8"));
@@ -229,6 +267,9 @@ mod tests {
         assert_eq!(RunnerKind::detect("wine"), RunnerKind::Wine);
         assert_eq!(RunnerKind::detect("/usr/bin/wine64"), RunnerKind::Wine);
         assert_eq!(RunnerKind::detect("umu-run"), RunnerKind::Umu);
-        assert_eq!(RunnerKind::detect("/x/GE-Proton9-20/proton"), RunnerKind::Proton);
+        assert_eq!(
+            RunnerKind::detect("/x/GE-Proton9-20/proton"),
+            RunnerKind::Proton
+        );
     }
 }

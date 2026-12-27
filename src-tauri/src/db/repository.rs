@@ -57,6 +57,9 @@ struct KnownWordRawRow {
 
 #[derive(Debug, Clone)]
 struct LocalDeviceVnFields {
+    steam_app_id: Option<i64>,
+    architecture: String,
+    auto_hook: bool,
     exe_path: String,
     launch_args: Option<String>,
     wine_prefix: Option<String>,
@@ -212,7 +215,7 @@ impl Repository {
                        launch_args = ?5, wine_prefix = ?6, wine_binary = ?7, \
                        cover_remote_url = ?8, notes = ?9, vndb_id = ?10, \
                        vn_uuid = COALESCE(vn_uuid, ?11), \
-                       updated_at = ?12, deleted_at = NULL \
+                       updated_at = ?12, deleted_at = NULL, steam_app_id=?14, auto_hook=?15, architecture=?16 \
                      WHERE id = ?13",
                 )
                 .bind(&input.title)
@@ -228,6 +231,9 @@ impl Repository {
                 .bind(Uuid::new_v4().to_string())
                 .bind(now)
                 .bind(existing_id)
+                .bind(input.steam_app_id)
+                .bind(input.auto_hook.unwrap_or(true))
+                .bind(crate::games::pe::detect(&input.exe_path))
                 .execute(&self.pool)
                 .await?;
                 return self.require_vn(existing_id).await;
@@ -237,8 +243,8 @@ impl Repository {
         let vn_uuid = Uuid::new_v4().to_string();
         let id = sqlx::query(
             "INSERT INTO vns (vn_uuid, title, original_title, reading_status, exe_path, launch_args, \
-             wine_prefix, wine_binary, cover_remote_url, notes, jiten_deck_id, vndb_id, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             wine_prefix, wine_binary, cover_remote_url, notes, jiten_deck_id, vndb_id, created_at, updated_at, steam_app_id, auto_hook, architecture) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&vn_uuid)
         .bind(&input.title)
@@ -254,6 +260,9 @@ impl Repository {
         .bind(&input.vndb_id)
         .bind(now)
         .bind(now)
+        .bind(input.steam_app_id)
+        .bind(input.auto_hook.unwrap_or(true))
+        .bind(crate::games::pe::detect(&input.exe_path))
         .execute(&self.pool)
         .await
         .map_err(map_unique_violation)?
@@ -278,7 +287,7 @@ impl Repository {
                unique_coverage_pct = CASE WHEN jiten_deck_id IS ?7 THEN unique_coverage_pct ELSE NULL END, \
                last_jiten_sync_at  = CASE WHEN jiten_deck_id IS ?7 THEN last_jiten_sync_at  ELSE NULL END, \
                jiten_deck_id = ?7, \
-               updated_at = ?12 \
+               updated_at = ?12, steam_app_id=?14, auto_hook=?15, architecture=?16 \
              WHERE id = ?13 AND deleted_at IS NULL",
         )
         .bind(&input.title)
@@ -294,6 +303,9 @@ impl Repository {
         .bind(&input.cover_remote_url)
         .bind(now)
         .bind(id)
+        .bind(input.steam_app_id)
+        .bind(input.auto_hook.unwrap_or(true))
+        .bind(crate::games::pe::detect(&input.exe_path))
         .execute(&self.pool)
         .await
         .map_err(map_unique_violation)?
@@ -312,9 +324,10 @@ impl Repository {
             return Err(AppError::Validation("Executable path cannot be empty".into()));
         }
         let affected = sqlx::query(
-            "UPDATE vns SET exe_path = ? WHERE id = ? AND deleted_at IS NULL",
+            "UPDATE vns SET exe_path = ?, steam_app_id=NULL, architecture=? WHERE id = ? AND deleted_at IS NULL",
         )
         .bind(trimmed)
+        .bind(crate::games::pe::detect(trimmed))
         .bind(id)
         .execute(&self.pool)
         .await?
@@ -1272,6 +1285,9 @@ impl Repository {
 
         for ev in &existing_vns {
             let fields = LocalDeviceVnFields {
+                steam_app_id: ev.steam_app_id,
+                architecture: ev.architecture.clone(),
+                auto_hook: ev.auto_hook,
                 exe_path: ev.exe_path.clone(),
                 launch_args: ev.launch_args.clone(),
                 wine_prefix: ev.wine_prefix.clone(),
@@ -1409,11 +1425,11 @@ impl Repository {
                 let local_fields = matched.map(|(_, f)| f);
                 sqlx::query(
                     "INSERT INTO vns (vn_uuid, title, original_title, reading_status, exe_path, \
-                     launch_args, wine_prefix, wine_binary, cover_local_path, \
+                     steam_app_id, architecture, auto_hook, launch_args, wine_prefix, wine_binary, cover_local_path, \
                      jiten_deck_id, vndb_id, total_chars_jiten, difficulty_score, coverage_pct, \
                      unique_coverage_pct, cover_remote_url, notes, last_jiten_sync_at, \
                      last_played_at, created_at, updated_at, deleted_at) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(&pvn.vn_uuid)
                 .bind(&pvn.title)
@@ -1425,6 +1441,9 @@ impl Repository {
                         .map(|f| f.exe_path.as_str())
                         .unwrap_or(""),
                 )
+                .bind(local_fields.as_ref().and_then(|f|f.steam_app_id))
+                .bind(local_fields.as_ref().map_or("unknown",|f|f.architecture.as_str()))
+                .bind(local_fields.as_ref().is_none_or(|f|f.auto_hook))
                 .bind(local_fields.as_ref().and_then(|f| f.launch_args.as_deref()))
                 .bind(local_fields.as_ref().and_then(|f| f.wine_prefix.as_deref()))
                 .bind(local_fields.as_ref().and_then(|f| f.wine_binary.as_deref()))

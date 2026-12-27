@@ -1,6 +1,32 @@
 import type { TranslationDict } from "./en";
 
 export const ja = {
+  "engine.intro": "LunaTranslator を一度インストールすると、プレイ時にリーダーとゲームに合った抽出エンジンが起動します。",
+  "engine.install": "テキスト抽出エンジンを自動インストール",
+  "engine.quick": "ワンクリックでインストール",
+  "engine.advanced": "詳細設定（外部テキスト抽出ツール）",
+  "engine.ready": "準備完了",
+  "engine.auto": "ゲームと一緒に起動",
+  "engine.vn": "このゲームで自動抽出を使用",
+  "engine.update": "更新・再インストール",
+  "engine.open": "フォルダーを開く",
+  "engine.port": "ローカルポート",
+  "engine.retry": "抽出エンジンを再起動",
+  "engine.guide": "LunaTranslator でゲームのプロセスを選び、日本語だけの行を選択します。Unity で抽出できない場合は OCR に切り替えてください。",
+  "engine.steam": "Steam からインポート",
+  "engine.search": "インストール済みゲームを検索",
+  "engine.none": "ゲームが見つかりません",
+  "engine.unknown": "アーキテクチャ不明",
+  "engine.protonMissing": "Steam の「プロパティ」→「互換性」で Proton を有効にし、一度ゲームを起動してください。",
+  "engine.steamMissing": "Steam のインストールが見つかりません。再度インポートしてください。",
+  "engine.steamTimeout": "Steam で選択した実行ファイルが起動しませんでした。ゲーム本体のファイルを選んでください。",
+  "engine.steamRunning": "すでに起動中です。",
+  "engine.noGame": "先に Kotozumi からゲームを起動してください。",
+  "engine.portBusy": "ポートが使用中です。他のエンジンを閉じるか設定で変更してください。",
+  "engine.engineBusy": "処理が終わるまで待つかゲームを終了してください。",
+  "engine.engineFailed": "LunaTranslator を起動できませんでした。フォルダーを確認して再試行してください。",
+  "engine.missingExe": "Windows 実行ファイルなし",
+  "engine.fail": "操作に失敗しました。接続を確認して再試行してください。",
   // Common
   "common.cancel": "キャンセル",
   "common.confirm": "確定",
@@ -528,14 +554,14 @@ export const ja = {
   "onboarding.step1.wsWhy":
     "エンジンごとにゲーム内のテキスト保持方式が異なるため、LunaTranslator や Textractor が抽出を担当し、Kotozumi がオフライン辞書・読書速度計測・Anki マイニングを担当します。",
 
-  "onboarding.step2.nav": "テキストフッカー",
-  "onboarding.step2.title": "テキストフッカーを接続",
+  "onboarding.step2.nav": "テキスト抽出",
+  "onboarding.step2.title": "自動テキスト抽出",
   "onboarding.step2.subtitle": "OS を選択し、WebSocket プリセットを設定します。",
   "onboarding.step2.tabLinux": "Linux (Wine / Proton)",
   "onboarding.step2.tabWindows": "Windows",
   "onboarding.step2.recTitle": "推奨: LunaTranslator",
   "onboarding.step2.recDesc":
-    "Unity・Ren'Py・従来の VN に幅広く対応し、OCR と標準 WebSocket 出力を備えています。LunaTranslator の設定で「出力 → WebSocket」を有効にしてください。",
+    "Unity・Ren'Py・従来の VN に幅広く対応し、OCR と標準 WebSocket 出力を備えています。LunaTranslator の設定で「ネットワークサービス」を有効にしてください。",
   "onboarding.step2.altTitle": "定番の代替手段: Textractor + WebSocket 拡張",
   "onboarding.step2.altDesc":
     "Win32 向け軽量フッカーです。WebSocket 拡張（既定ポート 6677）を導入し、ゲームプロセスへアタッチします。",

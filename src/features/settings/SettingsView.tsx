@@ -1,3 +1,4 @@
+import { TextEngine } from "../../components/TextEngine";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   BookOpenCheck,
@@ -478,6 +479,7 @@ export function SettingsView({ onOpenOnboarding }: SettingsViewProps) {
               </button>
             </div>
 
+            <TextEngine mode="settings" />
             <form onSubmit={handleSaveReader} className="mt-4 space-y-4">
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-washi-300">

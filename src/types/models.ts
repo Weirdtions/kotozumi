@@ -3,6 +3,10 @@
 export type IsoDateTime = string;
 
 export interface Vn {
+  steamAppId: number | null;
+  architecture: string;
+  autoHook: boolean;
+  launchMode: "steam" | "direct";
   id: number;
   vnUuid: string | null;
   title: string;
@@ -30,6 +34,8 @@ export interface Vn {
 }
 
 export interface VnInput {
+  steamAppId?: number | null;
+  autoHook?: boolean;
   title: string;
   originalTitle?: string | null;
   readingStatus?: string | null;

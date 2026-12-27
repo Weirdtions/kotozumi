@@ -1,3 +1,4 @@
+import { useLibraryStore } from "../../store/useLibraryStore";
 import { Clock, Link2, Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
 
 import { CoverArtwork } from "../../components/CoverArtwork";
@@ -34,6 +35,7 @@ export function VnCard({
   onDelete,
 }: VnCardProps) {
   const { t } = useI18n();
+  const launching = useLibraryStore(s => s.launching[vn.id]);
   const isUnlinked = !vn.exePath.trim();
   const difficulty = describeDifficulty(vn.difficultyScore);
   const coverageWidth = vn.coveragePct !== null ? Math.min(100, Math.max(0, vn.coveragePct)) : 0;
@@ -162,7 +164,7 @@ export function VnCard({
           ) : (
             <button
               type="button"
-              disabled={isRunning}
+              disabled={isRunning || launching}
               onClick={() => onLaunch(vn)}
               className={`flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold shadow-lg transition-all ${
                 isRunning
@@ -171,7 +173,7 @@ export function VnCard({
               }`}
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>{isRunning ? t("vnCard.playing") : t("vnCard.play")}</span>
+              <span>{isRunning ? t("vnCard.playing") : launching ? t("common.loading") : t("vnCard.play")}</span>
             </button>
           )}
         </div>

@@ -92,12 +92,15 @@ chmod +x Kotozumi_1.1.0_amd64.AppImage
 1. **Connect your Jiten account (optional, recommended):**
    Open **Settings → Jiten Integration**, paste your `X-Api-Key` (`ak_...`), and click **Save & verify**. The key is stored exclusively in your OS keyring.
 2. **Add your first Visual Novel:**
-   In **Library**, click **Add VN**, pick the game executable (`.exe`), search by title or VNDB ID (e.g. `v2002`) to pull cover artwork, difficulty, and coverage, and optionally set a per-game `WINEPREFIX`/runner on Linux.
+   Choose **Library → Add VN → Import from Steam** and search your installed games. Select the main Windows executable if several are listed. Kotozumi looks up the title in Jiten. For a non-Steam game, choose its local executable and optionally set the Wine runner and prefix. These bindings stay on this device.
 3. **Install the offline dictionary and frequencies:**
    - Download [Jitendex in Yomitan (.zip) format](https://jitendex.org/pages/downloads.html).
    - Open **Settings → Offline Dictionary**, import the `.zip`, and click **Download / update Global + VN** to load Jiten's frequency lists.
-4. **Connect your texthooker (LunaTranslator or Textractor):**
-   Enable WebSocket output on `ws://127.0.0.1:2333` (configurable under **Settings → Texthooker & Reading**) and open **Kotozumi Reader** from the sidebar or automatically when launching a VN.
+4. **Install the text engine and press Play.**
+   - Use step 2 of the setup guide to install [LunaTranslator](https://github.com/HIllya51/LunaTranslator/releases). Kotozumi verifies the release digest, installs x64 first and downloads x86 on demand. It confines the managed network service to loopback and disables automatic translation and upstream self-updates in that copy. Update it from Settings.
+   - For Steam on Linux, enable Proton under **Properties → Compatibility** and run the game once in Steam. Kotozumi uses the same prefix and tries the assigned Proton build before `protontricks-launch`.
+   - Press **Play**. In LunaTranslator, select the game process and the clean Japanese line on first use. Try OCR for unsupported games. The Reader can restart the engine during a session.
+   - To keep using an external tool, turn off automatic launch in Settings or edit an individual VN. Choose a WebSocket preset under Advanced options. The managed endpoint defaults to `ws://127.0.0.1:2333/api/ws/text/origin`.
 5. **Configure AnkiConnect and start mining:**
    - With Anki running and [AnkiConnect](https://ankiweb.net/shared/info/2055492159) listening on `http://127.0.0.1:8765`, open **Settings → Anki Mining**.
    - Pick your target deck, note type, field mappings, and desired screenshot/audio options. Use **Test capture & audio** to preview media without creating a note.

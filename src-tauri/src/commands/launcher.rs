@@ -23,11 +23,18 @@ fn expand_home(path: &str) -> PathBuf {
 /// Per-game overrides win over global settings; global args are appended.
 pub fn resolve_launch_spec(vn: &Vn, settings: &AppSettings) -> AppResult<LaunchSpec> {
     let pick = |own: &Option<String>, global: &Option<String>| {
-        let clean = |v: &Option<String>| v.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
+        let clean = |v: &Option<String>| {
+            v.as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+        };
         clean(own).or_else(|| clean(global))
     };
     let mut args = split_args(vn.launch_args.as_deref().unwrap_or_default())?;
-    args.extend(split_args(settings.global_launch_args.as_deref().unwrap_or_default())?);
+    args.extend(split_args(
+        settings.global_launch_args.as_deref().unwrap_or_default(),
+    )?);
 
     Ok(LaunchSpec {
         exe_path: expand_home(vn.exe_path.trim()),
@@ -38,7 +45,11 @@ pub fn resolve_launch_spec(vn: &Vn, settings: &AppSettings) -> AppResult<LaunchS
 }
 
 #[tauri::command]
-pub async fn launch_vn(app: AppHandle, state: State<'_, AppState>, id: i64) -> AppResult<RunningGame> {
+pub async fn launch_vn(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+) -> AppResult<RunningGame> {
     let _guard = state.launch_lock.lock().await;
     if state.sessions.is_running(id) {
         return Err(AppError::Conflict("Esta VN ya se está ejecutando".into()));
@@ -52,22 +63,49 @@ pub async fn launch_vn(app: AppHandle, state: State<'_, AppState>, id: i64) -> A
     }
     let settings = state.repo.get_settings().await?;
     let spec = resolve_launch_spec(&vn, &settings)?;
-    let mut child = state.platform.spawn(&spec)?;
+    let managed = crate::hooker::enabled(&state, &vn).await?;
+    let steam = crate::hooker::steam_for(&state, &vn).await?;
+    if managed
+        && steam
+            .as_ref()
+            .is_some_and(|g| g.prefix.is_some() && !g.prefix_exists)
+    {
+        return Err(AppError::Validation("protonMissing".into()));
+    }
+    if managed {
+        crate::hooker::prepare_reader(&app, &state).await?;
+        ensure_reader_window(&app, &state).await?;
+    }
+    let mut child = if let Some(game) = steam.as_ref() {
+        crate::games::launch(game, &spec.exe_path, &spec.args).await?
+    } else {
+        crate::games::GameProcess::Direct(state.platform.spawn(&spec)?)
+    };
+
     tracing::info!(vn_id = id, exe = %spec.exe_path.display(), runner = ?spec.runner, "launched VN");
 
     let session = state.repo.start_session(id, Utc::now()).await?;
-    let running = RunningGame { vn_id: id, session_id: session.id, pid: child.id(), started_at: session.started_at };
+    let running = RunningGame {
+        vn_id: id,
+        session_id: session.id,
+        pid: child.pid(),
+        started_at: session.started_at,
+    };
     state.sessions.insert(running.clone());
 
     // Bind live reading telemetry to this session automatically.
-    match state.telemetry.bind_launcher_session(&state.repo, id, session.id).await {
+    match state
+        .telemetry
+        .bind_launcher_session(&state.repo, id, session.id)
+        .await
+    {
         Ok(snapshot) => {
             let _ = app.emit(TELEMETRY_UPDATED, snapshot);
         }
         Err(err) => tracing::warn!(vn_id = id, %err, "could not bind telemetry to launched VN"),
     }
 
-    if settings.auto_open_reader {
+    if settings.auto_open_reader && !managed {
         if let Err(err) = ensure_reader_window(&app, &state).await {
             tracing::warn!(vn_id = id, %err, "could not auto-open reader window");
         }
@@ -86,10 +124,23 @@ pub async fn launch_vn(app: AppHandle, state: State<'_, AppState>, id: i64) -> A
         },
     );
 
+    if managed {
+        let engine_app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let state = engine_app.state::<AppState>();
+            if let Err(err) =
+                crate::hooker::run(&engine_app, &state, &vn, &spec, steam.as_ref()).await
+            {
+                if state.sessions.is_running(id) {
+                    let _ = engine_app.emit("hooker:error", err.to_string());
+                }
+            }
+        });
+    }
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         let exit_code = match child.wait().await {
-            Ok(status) => status.code(),
+            Ok(status) => status,
             Err(err) => {
                 tracing::warn!(vn_id = id, %err, "failed waiting for game process");
                 None
@@ -97,6 +148,7 @@ pub async fn launch_vn(app: AppHandle, state: State<'_, AppState>, id: i64) -> A
         };
         let state = handle.state::<AppState>();
         state.sessions.remove(id);
+        state.hooker.stop(session.id).await;
 
         let fallback = state.sessions.first().map(|g| (g.vn_id, g.session_id));
         let (tracked_active, next_telemetry) = match state
@@ -121,7 +173,12 @@ pub async fn launch_vn(app: AppHandle, state: State<'_, AppState>, id: i64) -> A
             .await
         {
             Ok(ended) => {
-                tracing::info!(vn_id = id, seconds = ended.active_seconds, ?exit_code, "session ended");
+                tracing::info!(
+                    vn_id = id,
+                    seconds = ended.active_seconds,
+                    ?exit_code,
+                    "session ended"
+                );
                 let _ = handle.emit(
                     VN_SESSION_UPDATED,
                     SessionEvent {
@@ -155,6 +212,10 @@ mod tests {
     fn vn() -> Vn {
         Vn {
             id: 1,
+            steam_app_id: None,
+            launch_mode: "direct".into(),
+            architecture: "unknown".into(),
+            auto_hook: true,
             vn_uuid: Some("vn-uuid-1".into()),
             title: "T".into(),
             original_title: None,
