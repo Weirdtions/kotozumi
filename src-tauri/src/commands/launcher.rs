@@ -79,7 +79,7 @@ pub async fn launch_vn(
     let mut child = if let Some(game) = steam.as_ref() {
         crate::games::launch(game, &spec.exe_path, &spec.args).await?
     } else {
-        crate::games::GameProcess::Direct(state.platform.spawn(&spec)?)
+        crate::games::GameProcess::Direct(Box::new(state.platform.spawn(&spec)?))
     };
 
     tracing::info!(vn_id = id, exe = %spec.exe_path.display(), runner = ?spec.runner, "launched VN");

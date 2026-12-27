@@ -23,7 +23,7 @@ pub async fn discover(
 }
 
 pub enum GameProcess {
-    Direct(tokio::process::Child),
+    Direct(Box<tokio::process::Child>),
     Steam(Pid, u64),
 }
 impl GameProcess {
