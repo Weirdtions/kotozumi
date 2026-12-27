@@ -4,35 +4,35 @@ Hash: SHA256
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Sun, 27 Dec 2026 05:14:54 +0000
+Date: Sun, 27 Dec 2026 20:24:34 +0000
 Label: Kotozumi
 Origin: Kotozumi
 Suite: stable
 MD5Sum:
- 351f792935c2fd9a7ac2f43f11f783ed             1268 main/binary-amd64/Packages
- 365a07436168545a508938c63c8bd214              551 main/binary-amd64/Packages.gz
+ b515ffd143849884cc879f100f689322             1902 main/binary-amd64/Packages
+ 18b5a901ba4c81c8d8dc4511593d723b              664 main/binary-amd64/Packages.gz
 SHA1:
- 8156b4ddef9abb8d7019c588dc464984709dfe74             1268 main/binary-amd64/Packages
- ab7a8bb97dcd500c35af21f9bcd72c61c5fc579e              551 main/binary-amd64/Packages.gz
+ ccc0c611c58543279fe72493f460fb1fb6a1b83a             1902 main/binary-amd64/Packages
+ a4b631bfb19e7bced688ff0f7875742083d4ddf7              664 main/binary-amd64/Packages.gz
 SHA256:
- 1f5fc069938ea5385a6d6853be0987bed3e6e0ac76cb5fdd57ee6d94ce4fc2d1             1268 main/binary-amd64/Packages
- 1cfacecb8128d48e20d919c28daf42e537f3956b7c3d9caaadfd227c59150e70              551 main/binary-amd64/Packages.gz
+ 854acc48ee392bf4af535d1a694f8378bba649707edb07cee503e451152a65b8             1902 main/binary-amd64/Packages
+ 15467a813b9bc5ddcad56f3179941f6bd63839c34197c24e440d8f21c1d6109b              664 main/binary-amd64/Packages.gz
 SHA512:
- 6f077c94e4a7253f269b86da4a52b4ab5f850fdbc681b7fa986c0121e91ad837ea955ca80f52cb4e4d67518e6699ebebd51461903803299a4dc4ab683b272dd7             1268 main/binary-amd64/Packages
- 614c5b667702e2c8fbbb34a3fc3f3ccadeae4d2d7f4285042c823396fb56dc35111d22ab0a39e7a209865f4c529bd17d58a7c65449c078ba265b975e789ff794              551 main/binary-amd64/Packages.gz
+ 54afd58dbe0f366d0ae907910836f08e38834af10f048f52460820e24f6d4eb6eb71c4bcc10226ec769bab8ef035a11b615898ff57be2bf5b48afd9b6df44687             1902 main/binary-amd64/Packages
+ ba15dd56495023bf4a07c492810a32c73a8b585929d943bc13111d379a5c12668d793bfe6629a3ef8831d918c51791c07ac7c054debfa0d344f9421555d079a1              664 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCAAdFiEEAU1kTQP8TJsVP3UtgnagZjUkxT4FAmswns4ACgkQgnagZjUk
-xT7sxQ//VrEfAFElt16LztJkQFrHPRp1kQ39uVlnldxVNSc2Xp6IZ3A0t1XdwKIj
-FF9axS3TLJ0VZoZuQf1yFdutal6tbI+yRNPsTbzw7vgN9sAS7mZwiRkT6d1UodTg
-oVx1FcQM9kiNJvLeEl43EE1uAJDlYJ8x7HX7VdI4h7QjOYDzhhN3kWA8cVBXGkxf
-1Iu2eM8e5i4hm85d2QqQA3h/xDhJrDDBWeqmJ6NDp6chKqE7brRPvDkkraeq4nsw
-L2q7kxxpKABoHyq90tWjdpfg2QS0MvSG0/mfrBZukgT/aK9fuoB5oqm9ek2LGo7Y
-LssNOiPAQDrqpnb8lyUQaKx6U+wOWYedsYnpR4/38HTA8nsa1WoYQCa+MloyAJNr
-udXtC7qIqmmZYVB0R+SZvpkByKuEdf6ioycQjeFH/7uanY0KuDkhWSKA6niotfiX
-fD5cBs14Tx1SZUFKNTGHlbB3pkusx7ucrPLo4kKnX2vX51e1rY+KbTlAF6lNSN50
-0bO1wReQogaxpAtmKGA5X7LThGdMrEgYoj2prF746SbmwEHSUc/cebfcG6XyFGJ/
-ClZZAA9BhO1zComP9o+noT4OxayyR3O4sf52HZVRalR4tOX9xDjl1T0+iXer/xF6
-izQyXNUsUco5kSQjNtRBZWNW03O2e8znWWhZdcvKYZKbuST5dzM=
-=FJbt
+iQIzBAEBCAAdFiEEAU1kTQP8TJsVP3UtgnagZjUkxT4FAmsxdAIACgkQgnagZjUk
+xT5VVQ/+Kex9BCYX2tg3jBCDTobVgGkGLcqBT6V4Yi6niUxYygk5GeTDtbGDzDGj
+JszMUErxzeTl5zCKjigX+7217sBnDprn4b6ZhifxByxomQPRoDyhPcDoit5D2iL/
+FGcSIrCHmdh+hI6uuLr/sfoujmpdMUoSyNyfq9RNhhl/ut4OjsMgskHS3gXgVVZS
+A2Brwq42rQJQfeaC0rHB4j1CKQWb0S77YwT9GUR1U4Pw0ZHoNQLt+18Ehn5dIiTl
+AvXOoHCeF7Gq4WNXQ3H8cCpAawMSw9IgcJz9XNMm3n8NTDFBEe7b/bUU4/k6QwxH
+Ojy+RHiDIxWcTiVf3/PAJLzpxYgxQ4K2AN00v1JRuOp7/vunDz4Z6u/OrRDa5I9J
+Wcnc0UGjk5d+uaYeriV9QEeNdIpDB0tRGw1vMDagGAlrG6XtwUmEz178hc2fC4+t
+JUvU0jtoNF0o16ve9QBhE+lnXxsgjLv3ldAr/JdWq8rvaMzqQ9bueuR08cLphtY6
+igdT7sFn21fI6+w55fHiimcUqUMHmqic+O8Mc6noBogg6+vJm4ys5ZseefqlIx40
+Z/DzTk5CfqxFvIBtD+JQE6p2TtflIc0xm5rGVdf2F+9wFuNkvtjzygrV6Cirmp5m
+7uSGBmusa7GmhM0k28onuszO3fQ2ZsjAQWoQGjkAnMxpODv6AX4=
+=XUlx
 -----END PGP SIGNATURE-----

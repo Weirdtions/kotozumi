@@ -28,3 +28,18 @@ Priority: optional
 Description: Learn Japanese with visual novels
  Organize Japanese visual novels, track reading, look up words offline and create Anki notes with screenshots and audio.
 
+Package: kotozumi
+Version: 1.2.0
+Architecture: amd64
+Maintainer: Kotozumi
+Installed-Size: 13878
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libsecret-1-0, libayatana-appindicator3-1, libdbus-1-3, libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/Kotozumi_1.2.0_amd64.deb
+Size: 6369916
+MD5sum: 93dc20987aee6734db03d75c2e9cb3ae
+SHA1: 94b05615b33482dbe8a72ef4e837a59c912b48bd
+SHA256: 6aecfad328998849a9e37b3dd14cbdcfe7260e5675e777dd0543c9716db8f358
+Priority: optional
+Description: Learn Japanese with visual novels
+ Organize Japanese visual novels, track reading, look up words offline and create Anki notes with screenshots and audio.
+
