@@ -1,0 +1,19 @@
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Sun, 27 Dec 2026 03:56:09 +0000
+Label: Kotozumi
+Origin: Kotozumi
+Suite: stable
+MD5Sum:
+ 44490ffdb343cdaff6cd079e91138424              634 main/binary-amd64/Packages
+ 0410aed492c1c7f12f410c9c46a1cf4f              433 main/binary-amd64/Packages.gz
+SHA1:
+ 9bd6b3056f266dd251cc2ff835f85ba7a009fcda              634 main/binary-amd64/Packages
+ 283803234cc89ba19d4ff78f07eb298dd880c688              433 main/binary-amd64/Packages.gz
+SHA256:
+ d74b3ee21437f0d50a593be1a0307a9d1b0df592ec23ac4cf0e7fe780381a360              634 main/binary-amd64/Packages
+ 91fb96e09a761e9fdafc2da567b36d42a0b88c4a702a643e79d812a159fe9897              433 main/binary-amd64/Packages.gz
+SHA512:
+ 63e1d3b045de3f3f0ef717ce60d3cfadc2a999c14a8e0e13fd15831ba8f59251a51bb1bbc9abc28a06b0a29b7458ab930b0ced6c0084b8b070f7e11c75f0825d              634 main/binary-amd64/Packages
+ a4bfb7d6a161730afd4a63d6d8b4b18456c4a0735aaf512a6b15b89b69b21143a7424cad15aea8e68bc5a50295ef58a2ef1c3b39fb89360efa1aab5aeb959c96              433 main/binary-amd64/Packages.gz
