@@ -1,0 +1,170 @@
+import { BarChart3, BookMarked, Cpu, PanelRightOpen, Play, Settings } from "lucide-react";
+
+import { useLibraryStore } from "../store/useLibraryStore";
+
+export type AppView = "library" | "stats" | "settings";
+
+interface SidebarProps {
+  activeView: AppView;
+  onSelectView: (view: AppView) => void;
+}
+
+export function Sidebar({ activeView, onSelectView }: SidebarProps) {
+  const vns = useLibraryStore((s) => s.vns);
+  const running = useLibraryStore((s) => s.running);
+  const platform = useLibraryStore((s) => s.platform);
+  const appInfo = useLibraryStore((s) => s.appInfo);
+  const keyStatus = useLibraryStore((s) => s.keyStatus);
+  const openReaderWindow = useLibraryStore((s) => s.openReaderWindow);
+
+  const runningEntries = Object.values(running);
+  const firstRunning = runningEntries[0];
+  const runningVn = firstRunning ? vns.find((v) => v.id === firstRunning.vnId) : undefined;
+
+  const navItems: Array<{
+    id: AppView;
+    label: string;
+    jpLabel: string;
+    icon: typeof BookMarked;
+    badge?: string | number;
+    dot?: boolean;
+  }> = [
+    {
+      id: "library",
+      label: "Biblioteca",
+      jpLabel: "書庫",
+      icon: BookMarked,
+      badge: vns.length,
+    },
+    {
+      id: "stats",
+      label: "Estadísticas",
+      jpLabel: "統計",
+      icon: BarChart3,
+    },
+    {
+      id: "settings",
+      label: "Ajustes",
+      jpLabel: "設定",
+      icon: Settings,
+      dot: keyStatus !== null && !keyStatus.configured,
+    },
+  ];
+
+  return (
+    <aside className="flex w-56 shrink-0 flex-col border-r border-white/[0.06] bg-ink-900/95">
+      {/* Brand header */}
+      <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-4">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-accent/90 text-base font-bold text-ink-950 shadow-sm shadow-amber-accent/25">
+          言
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-sm font-semibold tracking-tight text-washi-100">Kotozumi</span>
+            <span className="text-[11px] font-medium text-amber-soft/90">言積み</span>
+          </div>
+          <p className="truncate text-[11px] text-washi-500">Visual Novel Hub</p>
+        </div>
+      </div>
+
+      {/* Primary navigation */}
+      <nav className="flex-1 space-y-1 p-2.5">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectView(item.id)}
+              className={`group flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                active
+                  ? "bg-white/[0.08] font-medium text-washi-100 shadow-inner shadow-white/[0.03]"
+                  : "text-washi-300/80 hover:bg-white/[0.04] hover:text-washi-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Icon
+                  className={`h-4 w-4 ${
+                    active ? "text-amber-soft" : "text-washi-500 group-hover:text-washi-300"
+                  }`}
+                />
+                <span>{item.label}</span>
+              </span>
+
+              <span className="flex items-center gap-1.5">
+                {item.dot && (
+                  <span
+                    title="API Key de Jiten sin configurar"
+                    className="h-2 w-2 rounded-full bg-amber-soft"
+                  />
+                )}
+                {item.badge !== undefined ? (
+                  <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-washi-300">
+                    {item.badge}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-washi-500/70">{item.jpLabel}</span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+
+        {/* Secondary Reader window shortcut */}
+        <div className="pt-3">
+          <button
+            type="button"
+            onClick={() => void openReaderWindow()}
+            className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-ink-850/80 px-3 py-2 text-left text-xs font-medium text-washi-300 transition-colors hover:border-amber-accent/45 hover:bg-ink-800 hover:text-washi-100"
+          >
+            <span className="flex items-center gap-2">
+              <PanelRightOpen className="h-3.5 w-3.5 text-amber-soft" />
+              <span>Abrir Reader</span>
+            </span>
+            <span className="text-[10px] text-washi-500">読</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Live running indicator */}
+      {runningEntries.length > 0 && (
+        <div className="mx-2.5 mb-2.5 rounded-lg border border-emerald-500/25 bg-emerald-950/35 px-3 py-2.5">
+          <div className="flex items-center gap-2 text-[11px] font-medium text-emerald-300">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            </span>
+            <Play className="h-3 w-3 fill-current" />
+            <span>Jugando ahora</span>
+          </div>
+          <p className="mt-1 truncate text-xs font-medium text-washi-100">
+            {runningVn?.title ?? `${runningEntries.length} en ejecución`}
+          </p>
+          {runningEntries.length > 1 && (
+            <p className="text-[11px] text-emerald-300/70">+{runningEntries.length - 1} más</p>
+          )}
+        </div>
+      )}
+
+      {/* Footer status */}
+      <div className="border-t border-white/[0.06] px-4 py-3 text-[11px] text-washi-500">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 truncate">
+            <Cpu className="h-3.5 w-3.5 shrink-0 text-washi-500/80" />
+            <span className="truncate">
+              {platform
+                ? platform.usesCompatLayer
+                  ? "Linux · Wine/Proton"
+                  : platform.os === "windows"
+                    ? "Windows nativo"
+                    : platform.os
+                : "Detectando…"}
+            </span>
+          </span>
+          {appInfo && <span className="shrink-0 font-mono text-[10px] opacity-75">v{appInfo.version}</span>}
+        </div>
+      </div>
+    </aside>
+  );
+}

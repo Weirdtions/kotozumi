@@ -1,0 +1,35 @@
+# Node / Vite
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# Tauri / Rust
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Local makepkg outputs
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/aur/kotozumi-bin/src/
+/packaging/aur/kotozumi-bin/pkg/
+/packaging/aur/kotozumi-bin/*.deb
+*.pkg.tar.*

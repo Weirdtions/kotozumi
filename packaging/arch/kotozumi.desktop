@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kotozumi
+Comment=Read Japanese visual novels and study vocabulary
+Comment[es]=Lee novelas visuales en japonés y repasa vocabulario
+Exec=kotozumi
+Icon=kotozumi
+Terminal=false
+Categories=Utility;Education;Game;
+StartupWMClass=kotozumi

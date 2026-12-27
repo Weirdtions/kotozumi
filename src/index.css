@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #0c0c0f;
+  --color-ink-900: #121217;
+  --color-ink-850: #18181f;
+  --color-ink-800: #1f1f28;
+  --color-ink-700: #2c2c38;
+  --color-ink-600: #3d3d4d;
+  --color-washi-100: #f3f1eb;
+  --color-washi-300: #c8c4b8;
+  --color-washi-500: #8a867c;
+  --color-amber-accent: #d97706;
+  --color-amber-soft: #f59e0b;
+  --color-shu: #dc4c3e;
+
+  --font-sans: "Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--color-ink-950);
+    color: var(--color-washi-100);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  select,
+  code,
+  pre {
+    user-select: text;
+  }
+}
+
+/* Subtle Japanese paper-ink scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}

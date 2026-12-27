@@ -1,0 +1,96 @@
+name: Draft release
+"on":
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: kotozumi-drafts
+  cancel-in-progress: false
+jobs:
+  draft:
+    runs-on: ubuntu-22.04
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: release
+        name: Validar versión y reservar un único borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 scripts/check-version.py)
+          tag="v$version"
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "$tag" ]]; then
+            echo "::error::El tag debe ser $tag"; exit 1
+          fi
+          if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+            test "$(git rev-list -1 "$tag")" = "$(git rev-parse HEAD)"
+          fi
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -sc --arg tag "$tag" '[.[][] | select(.tag_name == $tag)]')
+          case $(jq length <<< "$existing") in
+            0)
+              id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+                -f tag_name="$tag" -f name="Kotozumi $tag" -f target_commitish="$GITHUB_SHA" \
+                -F draft=true -f body="Kotozumi 言積み · Linux amd64 y Windows x64" --jq .id)
+              ;;
+            1)
+              jq -e '.[0].draft == true' <<< "$existing" >/dev/null || {
+                echo "::error::La versión ya está publicada"; exit 1;
+              }
+              id=$(jq -r '.[0].id' <<< "$existing")
+              ;;
+            *) echo "::error::Hay varios borradores para $tag"; exit 1 ;;
+          esac
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+  bundle:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --bundles nsis,msi
+          - os: ubuntu-22.04
+            args: --bundles appimage,deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-build
+      - run: pnpm tsc --noEmit
+      - run: cargo test
+        working-directory: src-tauri
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          releaseId: ${{ needs.draft.outputs.id }}
+          tagName: ${{ needs.draft.outputs.tag }}
+          releaseDraft: true
+          uploadUpdaterJson: false
+          args: ${{ matrix.args }}
+  verify:
+    needs: [draft, bundle]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Comprobar los cuatro instaladores del borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.draft.outputs.id }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID" > draft.json
+          jq -e '.draft' draft.json
+          for suffix in amd64.deb amd64.AppImage x64-setup.exe x64_en-US.msi; do
+            jq -e --arg name "Kotozumi_${TAG#v}_$suffix" \
+              'any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)' draft.json
+          done
+          echo "Revisa el [borrador $TAG]($(jq -r .html_url draft.json)) antes de publicarlo." >> "$GITHUB_STEP_SUMMARY"

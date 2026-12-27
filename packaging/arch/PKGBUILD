@@ -1,0 +1,54 @@
+# Run makepkg from packaging/arch in a complete Kotozumi checkout.
+pkgname=kotozumi
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Japanese visual novel library, reading tracker and Anki integration'
+arch=('x86_64')
+url='https://github.com/Weirdtions/kotozumi'
+license=('MIT')
+depends=('cairo' 'desktop-file-utils' 'gdk-pixbuf2' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libsoup3' 'pango' 'webkit2gtk-4.1' 'dbus' 'libsecret')
+makedepends=('git' 'cargo' 'nodejs' 'pnpm' 'pkgconf' 'openssl' 'librsvg')
+optdepends=('wine: launch Windows visual novels'
+            'umu-launcher: run games with Proton'
+            'grim: capture the visible game region on Hyprland'
+            'pipewire: process audio recording'
+            'libpulse: optional output monitor with parec'
+            'ffmpeg: encode Opus clips'
+            'gnome-keyring: store the Jiten API key')
+options=('!lto')
+
+prepare() {
+    local root="$startdir/../.."
+    mkdir -p "$srcdir/kotozumi"
+    # Copy build inputs only. Never reuse the developer's target or node_modules.
+    bsdtar -C "$root" --exclude src-tauri/target --exclude src-tauri/gen -cf - \
+        package.json pnpm-lock.yaml index.html tsconfig.json vite.config.ts \
+        LICENSE public src src-tauri packaging/arch/kotozumi.desktop |
+        bsdtar -xf - -C "$srcdir/kotozumi"
+    cd "$srcdir/kotozumi"
+    pnpm install --frozen-lockfile
+    cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+}
+
+build() {
+    cd "$srcdir/kotozumi"
+    export CARGO_TARGET_DIR="$PWD/src-tauri/target"
+    pnpm tauri build --no-bundle
+}
+
+package() {
+    cd "$srcdir/kotozumi"
+    install -Dm755 src-tauri/target/release/kotozumi "$pkgdir/usr/bin/kotozumi"
+    install -Dm644 packaging/arch/kotozumi.desktop "$pkgdir/usr/share/applications/kotozumi.desktop"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    local size icon
+    for size in 32 64 128 256 512; do
+        icon="${size}x${size}.png"
+        case $size in
+            256) icon=128x128@2x.png ;;
+            512) icon=icon.png ;;
+        esac
+        install -Dm644 "src-tauri/icons/$icon" \
+            "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/kotozumi.png"
+    done
+}

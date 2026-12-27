@@ -1,0 +1,138 @@
+name: Publish channels
+"on":
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag publicado (vacío para la última versión estable)
+        required: false
+        type: string
+permissions:
+  contents: write
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+jobs:
+  publish-apt-repo:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    concurrency: kotozumi-apt
+    env:
+      ENABLED: ${{ secrets.GPG_PRIVATE_KEY != '' }}
+    steps:
+      - if: env.ENABLED != 'true'
+        run: echo 'APT omitido. Falta GPG_PRIVATE_KEY.' >> "$GITHUB_STEP_SUMMARY"
+      - if: env.ENABLED == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: env.ENABLED == 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/published-release.sh apt
+      - if: env.ENABLED == 'true'
+        name: Preparar gh-pages y herramientas APT
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils gnupg
+          gh auth setup-git
+          git init --initial-branch=gh-pages "$RUNNER_TEMP/pages"
+          cd "$RUNNER_TEMP/pages"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code --heads origin gh-pages; then
+            git fetch --depth=1 origin gh-pages
+            git checkout -B gh-pages FETCH_HEAD
+          else
+            test "$?" -eq 2
+          fi
+      - if: env.ENABLED == 'true'
+        name: Generar índices y verificar las dos firmas
+        env:
+          DEB: ${{ steps.release.outputs.deb }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: scripts/build-apt.sh "$DEB" "$RUNNER_TEMP/pages"
+      - if: env.ENABLED == 'true'
+        name: Subir el repositorio y solicitar la compilación de Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pages"
+          git add .nojekyll index.html kotozumi.gpg pool dists
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "APT $VERSION"
+            git push origin HEAD:gh-pages
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.source.branch' 2>/dev/null | grep -qx gh-pages; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          else
+            echo 'APT firmado en gh-pages. Activa Pages desde gh-pages / (root) y repite este job.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish-aur:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency: kotozumi-aur
+    env:
+      ENABLED: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}
+    steps:
+      - if: env.ENABLED != 'true'
+        run: echo 'AUR omitido. Falta AUR_SSH_PRIVATE_KEY.' >> "$GITHUB_STEP_SUMMARY"
+      - if: env.ENABLED == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: env.ENABLED == 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/published-release.sh aur
+      - if: env.ENABLED == 'true'
+        name: Actualizar PKGBUILD y .SRCINFO con el SHA256 publicado
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA256: ${{ steps.release.outputs.sha256 }}
+        run: scripts/update-aur.sh "$VERSION" "$SHA256"
+      - if: env.ENABLED == 'true'
+        name: Publicar kotozumi-bin por SSH
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: scripts/publish-aur.sh "$VERSION"
+
+  publish-winget:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency: kotozumi-winget
+    env:
+      ENABLED: ${{ secrets.WINGET_TOKEN != '' }}
+    steps:
+      - if: env.ENABLED != 'true'
+        run: echo 'WinGet omitido. Falta WINGET_TOKEN.' >> "$GITHUB_STEP_SUMMARY"
+      - if: env.ENABLED == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: env.ENABLED == 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/published-release.sh winget
+      - if: env.ENABLED == 'true'
+        uses: vedantmgoyal9/winget-releaser@main
+        with:
+          identifier: Weirdtions.Kotozumi
+          release-tag: ${{ steps.release.outputs.tag }}
+          version: ${{ steps.release.outputs.version }}
+          installers-regex: '^Kotozumi_[0-9]+\.[0-9]+\.[0-9]+_x64-setup\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}

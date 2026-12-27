@@ -1,0 +1,246 @@
+// The only bridge between React and the Rust backend.
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { open } from "@tauri-apps/plugin-dialog";
+
+import type {
+  AppError,
+  DictionaryMatch,
+  DictionaryPreferences,
+  DictionaryStatus,
+  MiningSettings,
+  RecordingStatus,
+  MediaPreview,
+  MineResult,
+  CapturableWindow,
+  KnownState,
+  AppInfo,
+  AppSettings,
+  JitenDeckPreview,
+  JitenKeyStatus,
+  PlatformInfo,
+  ReaderLineEvent,
+  ReadingSession,
+  RefreshProgress,
+  RefreshSummary,
+  RunningGame,
+  SaveVnResult,
+  SessionEvent,
+  StatsOverview,
+  TelemetrySnapshot,
+  TextLine,
+  TexthookStatusEvent,
+  Vn,
+  VnFilter,
+  VnInput,
+} from "../types/models";
+
+function isAppError(value: unknown): value is AppError {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    "message" in value
+  );
+}
+
+/** Normalises anything thrown by `invoke` into a typed `AppError`. */
+export function toAppError(err: unknown): AppError {
+  if (isAppError(err)) return err;
+  return {
+    kind: "tauri",
+    message: err instanceof Error ? err.message : String(err),
+  };
+}
+
+async function call<T>(
+  cmd: string,
+  args?: Record<string, unknown>,
+): Promise<T> {
+  try {
+    return await invoke<T>(cmd, args);
+  } catch (err) {
+    throw toAppError(err);
+  }
+}
+
+/** Detects whether the current Webview is the secondary `reader` panel. */
+export function isReaderWindow(): boolean {
+  if (new URLSearchParams(window.location.search).get("window") === "reader") {
+    return true;
+  }
+  try {
+    return getCurrentWebviewWindow().label === "reader";
+  } catch {
+    return false;
+  }
+}
+
+export const api = {
+  // Library
+  listVns: (filter: VnFilter) => call<Vn[]>("list_vns", { filter }),
+  getVn: (id: number) => call<Vn>("get_vn", { id }),
+  createVn: (input: VnInput) => call<SaveVnResult>("create_vn", { input }),
+  updateVn: (id: number, input: VnInput) =>
+    call<SaveVnResult>("update_vn", { id, input }),
+  deleteVn: (id: number) => call<void>("delete_vn", { id }),
+  listSessions: (vnId: number) =>
+    call<ReadingSession[]>("list_sessions", { vnId }),
+  suggestTitle: (exePath: string) => call<string>("suggest_title", { exePath }),
+
+  // Jiten
+  jitenSearch: (query: string) =>
+    call<JitenDeckPreview[]>("jiten_search", { query }),
+  refreshVnMetadata: (id: number) => call<Vn>("refresh_vn_metadata", { id }),
+  refreshLibraryMetadata: () =>
+    call<RefreshSummary>("refresh_library_metadata"),
+
+  // Launcher
+  launchVn: (id: number) => call<RunningGame>("launch_vn", { id }),
+  getRunningVns: () => call<RunningGame[]>("get_running_vns"),
+
+  // Reader & Texthooker (Phase 2)
+  openReaderWindow: () => call<void>("open_reader_window"),
+  setReaderAlwaysOnTop: (alwaysOnTop: boolean) =>
+    call<AppSettings>("set_reader_always_on_top", { alwaysOnTop }),
+  texthookConnect: (url?: string | null) =>
+    call<TexthookStatusEvent>("texthook_connect", { url: url ?? null }),
+  texthookDisconnect: () => call<TexthookStatusEvent>("texthook_disconnect"),
+  texthookStatus: () => call<TexthookStatusEvent>("texthook_status"),
+  getTelemetryState: () => call<TelemetrySnapshot>("get_telemetry_state"),
+  bindReaderSession: (vnId: number | null) =>
+    call<TelemetrySnapshot>("bind_reader_session", { vnId }),
+  listRecentLines: (vnId?: number | null, limit = 200) =>
+    call<TextLine[]>("list_recent_lines", { vnId: vnId ?? null, limit }),
+  deleteTextLine: (lineId: number) =>
+    call<TextLine>("delete_text_line", { lineId }),
+
+  // Statistics (Phase 2)
+  getStatsOverview: () => call<StatsOverview>("get_stats_overview"),
+
+  // Settings
+  getSettings: () => call<AppSettings>("get_settings"),
+  updateSettings: (settings: AppSettings) =>
+    call<AppSettings>("update_settings", { settings }),
+  getPlatformInfo: () => call<PlatformInfo>("get_platform_info"),
+  getAppInfo: () => call<AppInfo>("get_app_info"),
+  jitenKeyStatus: () => call<JitenKeyStatus>("jiten_key_status"),
+  setJitenKey: (key: string) => call<JitenKeyStatus>("set_jiten_key", { key }),
+  testJitenKey: () => call<JitenKeyStatus>("test_jiten_key"),
+  deleteJitenKey: () => call<JitenKeyStatus>("delete_jiten_key"),
+} as const;
+
+export const events = {
+  onSessionUpdated: (cb: (e: SessionEvent) => void): Promise<UnlistenFn> =>
+    listen<SessionEvent>("vn-session-updated", (e) => cb(e.payload)),
+  onRefreshProgress: (cb: (e: RefreshProgress) => void): Promise<UnlistenFn> =>
+    listen<RefreshProgress>("jiten-refresh-progress", (e) => cb(e.payload)),
+  onTexthookStatusChanged: (
+    cb: (e: TexthookStatusEvent) => void,
+  ): Promise<UnlistenFn> =>
+    listen<TexthookStatusEvent>("texthook-status-changed", (e) =>
+      cb(e.payload),
+    ),
+  onReaderLineReceived: (
+    cb: (e: ReaderLineEvent) => void,
+  ): Promise<UnlistenFn> =>
+    listen<ReaderLineEvent>("reader-line-received", (e) => cb(e.payload)),
+  onTelemetryUpdated: (
+    cb: (e: TelemetrySnapshot) => void,
+  ): Promise<UnlistenFn> =>
+    listen<TelemetrySnapshot>("telemetry-updated", (e) => cb(e.payload)),
+} as const;
+
+export const dialogs = {
+  /** Native picker for a game executable. Returns `null` if cancelled. */
+  pickExecutable: async (windowsOnly: boolean): Promise<string | null> => {
+    const result = await open({
+      multiple: false,
+      directory: false,
+      title: "Selecciona el ejecutable de la VN",
+      filters: windowsOnly
+        ? [{ name: "Ejecutable de Windows", extensions: ["exe", "bat", "lnk"] }]
+        : [
+            {
+              name: "Ejecutable",
+              extensions: ["exe", "bat", "lnk", "sh", "AppImage", "x86_64"],
+            },
+            { name: "Todos los archivos", extensions: ["*"] },
+          ],
+    });
+    return typeof result === "string" ? result : null;
+  },
+  pickDirectory: async (title: string): Promise<string | null> => {
+    const result = await open({ multiple: false, directory: true, title });
+    return typeof result === "string" ? result : null;
+  },
+} as const;
+
+/** Local cover path → URL served by Tauri's asset protocol, with optional cache-busting key. */
+export function coverSrc(
+  path: string | null,
+  cacheKey?: string | null,
+): string | null {
+  if (!path) return null;
+  const base = convertFileSrc(path);
+  return cacheKey ? `${base}?v=${encodeURIComponent(cacheKey)}` : base;
+}
+
+export const dictionary = {
+  lookup: (text: string, charOffset: number) =>
+    call<DictionaryMatch[]>("lookup_term", { text, charOffset }),
+  mark: (lemma: string, reading: string, state: KnownState) =>
+    call<void>("set_word_known_state", { lemma, reading, state }),
+  status: () => call<DictionaryStatus>("dictionary_status"),
+  preferences: () => call<DictionaryPreferences>("dictionary_preferences"),
+  save: (prefs: DictionaryPreferences) =>
+    call<void>("save_dictionary_preferences", { prefs }),
+  select: (frequency: boolean) =>
+    open({
+      multiple: false,
+      directory: false,
+      filters: [
+        frequency
+          ? { name: "Frecuencias", extensions: ["csv", "zip"] }
+          : { name: "Yomitan", extensions: ["zip"] },
+      ],
+    }),
+  install: (path: string) => call<number>("import_dictionary", { path }),
+  ranks: (path: string | null, vn: boolean) =>
+    call<number>("import_frequencies", { path, vn }),
+  ping: (url: string) => call<number>("anki_ping", { url }),
+  decks: (url: string) => call<string[]>("anki_list_decks", { url }),
+  models: (url: string) =>
+    call<Record<string, string[]>>("anki_list_models", { url }),
+  syncAnki: () => call<number>("sync_known_words_from_anki"),
+  syncJiten: () => call<number>("sync_known_words_from_jiten"),
+  onProgress: (cb: (n: number) => void) =>
+    listen<number>("dict-import-progress", (e) => cb(e.payload)),
+  onHover: (cb: (enabled: boolean) => void) =>
+    listen<boolean>("dictionary-hover", (e) => cb(e.payload)),
+  onWords: (cb: () => void) => listen("known-words-changed", cb),
+};
+
+export const mining = {
+  settings: () => call<MiningSettings>("mining_settings"),
+  save: (settings: MiningSettings) =>
+    call<void>("save_mining_settings", { settings }),
+  status: (enabled?: boolean) =>
+    call<RecordingStatus>("recording_status", { enabled: enabled ?? null }),
+  windows: () => call<CapturableWindow[]>("list_capturable_windows"),
+  pin: (id: string | null) => call<void>("set_capture_window", { id }),
+  opus: () => call<boolean>("has_opus"),
+  preview: (settings: MiningSettings, lineId: number | null = null) =>
+    call<MediaPreview>("preview_mine_media", { settings, lineId }),
+  mine: (request: {
+    lineId: number;
+    text: string;
+    capturedAt: string;
+    offset: number;
+    entry: DictionaryMatch;
+  }) => call<MineResult>("mine_to_anki", { request }),
+  onMined: (
+    cb: (e: { expression: string; reading: string; state: KnownState }) => void,
+  ) => listen<Parameters<typeof cb>[0]>("word-mined", (e) => cb(e.payload)),
+};

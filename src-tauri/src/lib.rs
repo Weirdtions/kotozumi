@@ -1,0 +1,145 @@
+//! Kotozumi (言積み) — Tauri backend.
+//!
+//! Module map:
+//! * `db`           — SQLite (WAL) pool, migrations, repository & stats queries
+//! * `integrations` — Jiten API, AnkiConnect, OS keyring and cover cache
+//! * `dictionary` — Yomitan import, offline lookup and vocabulary state
+//! * `texthook`     — WebSocket client (LunaTranslator/Textractor), cleaner & deduplication
+//! * `telemetry`    — AFK-aware reading timer, live CPM/CPH and session binding
+//! * `platform`     — `PlatformRuntime` (Wine/Proton on Linux, native on Windows)
+//! * `commands`     — thin Tauri command handlers per domain
+
+pub mod audio;
+pub mod commands;
+pub mod db;
+pub mod dictionary;
+pub mod error;
+pub mod events;
+pub mod integrations;
+pub mod mining;
+pub mod platform;
+pub mod state;
+pub mod telemetry;
+pub mod texthook;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use tauri::{Emitter, Manager};
+use tracing_subscriber::EnvFilter;
+
+use crate::events::TEXTHOOK_STATUS_CHANGED;
+use crate::state::AppState;
+use crate::texthook::TexthookSignal;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("info,kotozumi_lib=debug")),
+        )
+        .init();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            let state = tauri::async_runtime::block_on(AppState::initialize(data_dir))?;
+            tracing::info!(db = %state.paths.db_path.display(), "Kotozumi initialised");
+
+            // Wire texthooker WebSocket signals → Tauri events & sequential non-blocking DB ingestion.
+            let (line_tx, mut line_rx) = tokio::sync::mpsc::unbounded_channel();
+            let sink_handle = app.handle().clone();
+            state
+                .texthook
+                .set_sink(Arc::new(move |signal| match signal {
+                    TexthookSignal::Status(status) => {
+                        let _ = sink_handle.emit(TEXTHOOK_STATUS_CHANGED, status);
+                    }
+                    TexthookSignal::Line { line, captured_at } => {
+                        let _ = line_tx.send((line, captured_at));
+                    }
+                }));
+
+            let ingest_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                while let Some((line, captured_at)) = line_rx.recv().await {
+                    let st = ingest_handle.state::<AppState>();
+                    st.telemetry
+                        .ingest_line(&st.repo, &ingest_handle, line, captured_at)
+                        .await;
+                }
+            });
+
+            // Periodic AFK watcher so the reader HUD transitions to paused without waiting for a line.
+            let afk_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let mut ticker = tokio::time::interval(Duration::from_secs(2));
+                loop {
+                    ticker.tick().await;
+                    let st = afk_handle.state::<AppState>();
+                    st.telemetry.tick_afk(&afk_handle);
+                }
+            });
+
+            app.manage(state);
+            tauri::async_runtime::spawn(audio::supervise(app.handle().clone()));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::library::list_vns,
+            commands::library::get_vn,
+            commands::library::create_vn,
+            commands::library::update_vn,
+            commands::library::delete_vn,
+            commands::library::list_sessions,
+            commands::library::suggest_title,
+            commands::jiten::jiten_search,
+            commands::jiten::refresh_vn_metadata,
+            commands::jiten::refresh_library_metadata,
+            commands::launcher::launch_vn,
+            commands::launcher::get_running_vns,
+            commands::reader::open_reader_window,
+            commands::reader::set_reader_always_on_top,
+            commands::reader::texthook_connect,
+            commands::reader::texthook_disconnect,
+            commands::reader::texthook_status,
+            commands::reader::get_telemetry_state,
+            commands::reader::bind_reader_session,
+            commands::reader::list_recent_lines,
+            commands::reader::delete_text_line,
+            commands::stats::get_stats_overview,
+            commands::mining::mining_settings,
+            commands::mining::save_mining_settings,
+            commands::mining::list_capturable_windows,
+            commands::mining::set_capture_window,
+            commands::mining::recording_status,
+            commands::mining::has_opus,
+            commands::mining::preview_mine_media,
+            commands::mining::mine_to_anki,
+            commands::dictionary::lookup_term,
+            commands::dictionary::import_dictionary,
+            commands::dictionary::import_frequencies,
+            commands::dictionary::dictionary_status,
+            commands::dictionary::dictionary_preferences,
+            commands::dictionary::save_dictionary_preferences,
+            commands::dictionary::anki_ping,
+            commands::dictionary::anki_list_decks,
+            commands::dictionary::anki_list_models,
+            commands::dictionary::sync_known_words_from_anki,
+            commands::dictionary::sync_known_words_from_jiten,
+            commands::dictionary::set_word_known_state,
+            commands::settings::get_settings,
+            commands::settings::update_settings,
+            commands::settings::get_platform_info,
+            commands::settings::get_app_info,
+            commands::settings::jiten_key_status,
+            commands::settings::set_jiten_key,
+            commands::settings::test_jiten_key,
+            commands::settings::delete_jiten_key,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Kotozumi");
+}

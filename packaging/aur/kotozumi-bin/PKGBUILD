@@ -1,0 +1,39 @@
+pkgname=kotozumi-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Japanese visual novel library, reading tracker and Anki integration (binary)'
+arch=('x86_64')
+url='https://github.com/Weirdtions/kotozumi'
+license=('MIT')
+depends=('cairo' 'desktop-file-utils' 'gdk-pixbuf2' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libsoup3' 'pango' 'webkit2gtk-4.1' 'dbus' 'libsecret')
+optdepends=('wine: launch Windows visual novels'
+            'umu-launcher: run games with Proton'
+            'grim: capture the visible game region on Hyprland'
+            'pipewire: process audio recording'
+            'libpulse: optional output monitor with parec'
+            'ffmpeg: encode Opus clips'
+            'gnome-keyring: store the Jiten API key')
+provides=('kotozumi')
+conflicts=('kotozumi')
+options=('!strip' '!debug')
+_deb="Kotozumi_${pkgver}_amd64.deb"
+source=("${url}/releases/download/v${pkgver}/${_deb}")
+noextract=("${_deb}")
+# The release workflow replaces this fail-closed placeholder before pushing.
+sha256sums=('0000000000000000000000000000000000000000000000000000000000000000')
+
+package() {
+    local root="$srcdir/unpacked" icon
+    mkdir -p "$root"
+    bsdtar -xOf "$srcdir/$_deb" 'data.tar.*' | bsdtar -xf - -C "$root"
+    install -Dm755 "$root/usr/bin/kotozumi" "$pkgdir/usr/bin/kotozumi"
+    install -Dm644 "$root"/usr/share/applications/*.desktop "$pkgdir/usr/share/applications/kotozumi.desktop"
+    install -Dm644 "$root/usr/share/doc/kotozumi/copyright" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    if [[ -d "$root/usr/lib/Kotozumi" ]]; then
+        install -d "$pkgdir/usr/lib"
+        cp -a "$root/usr/lib/Kotozumi" "$pkgdir/usr/lib/"
+    fi
+    for icon in "$root"/usr/share/icons/hicolor/*/apps/*.png; do
+        install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/${icon#*/hicolor/}"
+    done
+}

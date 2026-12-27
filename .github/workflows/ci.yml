@@ -1,0 +1,30 @@
+name: CI
+"on":
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-build
+      - run: pnpm tsc --noEmit
+      - run: pnpm build
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: src-tauri
+      - run: cargo test
+        working-directory: src-tauri
+      - name: Comprobar empaquetado
+        if: runner.os == 'Linux'
+        run: |
+          bash -n packaging/arch/PKGBUILD
+          bash -n packaging/aur/kotozumi-bin/PKGBUILD
+          for script in scripts/*.sh; do bash -n "$script"; done
+          python3 scripts/check-version.py
