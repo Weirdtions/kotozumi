@@ -156,10 +156,11 @@ impl TelemetryCoordinator {
         app: &AppHandle,
         line: CleanedLine,
         captured_at: DateTime<Utc>,
-    ) {
+        expected_session: Option<i64>,
+    ) -> Result<(), String> {
         let char_count = line.char_count as i64;
         let bound = self.with(|e| match (e.vn_id(), e.session_id()) {
-            (Some(vn_id), Some(session_id)) => Some((vn_id, session_id, e.record_line(char_count, captured_at))),
+            (Some(vn_id), Some(session_id)) if expected_session.is_none_or(|id| id == session_id) => Some((vn_id, session_id, e.record_line(char_count, captured_at))),
             _ => None,
         });
 
@@ -191,10 +192,11 @@ impl TelemetryCoordinator {
                         let _ = app.emit(TELEMETRY_UPDATED, snapshot);
                     }
                     Err(err) => {
-                        tracing::error!(vn_id, session_id, %err, "failed to persist hooked text line");
+                        return Err(err.to_string());
                     }
                 }
             }
+            None if expected_session.is_some() => return Err("session".into()),
             None => {
                 // Unbound preview: still stream live lines to the reader without touching SQLite.
                 let _ = app.emit(
@@ -210,6 +212,7 @@ impl TelemetryCoordinator {
                 );
             }
         }
+        Ok(())
     }
 
     /// Periodic AFK check invoked by the background timer. Emits `telemetry-updated` on transition.

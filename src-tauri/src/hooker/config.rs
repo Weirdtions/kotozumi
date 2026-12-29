@@ -25,7 +25,7 @@ fn merge_missing(user: &mut Value, default: &Value) {
     }
 }
 
-pub fn configure(root: &Path, port: u16) -> io::Result<()> {
+pub fn configure(root: &Path, port: u16, language: Option<&str>) -> io::Result<()> {
     let src = root.join("LunaTranslator");
     let defaults: Value =
         serde_json::from_slice(&fs::read(src.join("defaultconfig/config.json"))?)?;
@@ -73,6 +73,9 @@ pub fn configure(root: &Path, port: u16) -> io::Result<()> {
         return Err(invalid());
     }
     merge_missing(&mut cfg, &defaults);
+    if let Some(lang @ ("es" | "en" | "ja")) = language {
+        cfg["languageuse2"] = json!(lang);
+    }
     // Only the managed installer should update the server, preserving its loopback binding.
     if fs::read_to_string(src.join("myutils/updater.py")).is_ok_and(|s| s.contains("autoupdate")) {
         cfg["autoupdate"] = json!(false);
@@ -115,13 +118,14 @@ fn preserves_user_config_and_accepts_missing_and_empty() {
         "socket.bind(('0.0.0.0', port))",
     )
     .unwrap();
-    configure(root, 2333).unwrap();
+    configure(root, 2333, Some("es")).unwrap();
     let file = root.join("userconfig/config.json");
     for text in ["", r#"{"theme":"custom","fanyi":{"test":{"other":1}}}"#] {
         fs::write(&file, text).unwrap();
-        configure(root, 2333).unwrap();
+        configure(root, 2333, Some("es")).unwrap();
         let cfg: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
         assert_eq!(cfg["networktcpport"], 2333);
+        assert_eq!(cfg["languageuse2"], "es");
         assert_eq!(cfg["networktcpenable"], true);
         assert_eq!(cfg["sourcestatus2"]["texthook"]["use"], true);
         assert_eq!(cfg["fanyi"]["test"]["use"], false);

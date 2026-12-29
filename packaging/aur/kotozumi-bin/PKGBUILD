@@ -11,6 +11,7 @@ optdepends=('wine: launch Windows visual novels'
             'grim: capture the visible game region on Hyprland'
             'pipewire: process audio recording'
             'libpulse: optional output monitor with parec'
+            'tesseract: read Japanese dialogue from the screen'
             'ffmpeg: encode Opus clips'
             'gnome-keyring: store the Jiten API key')
 provides=('kotozumi')

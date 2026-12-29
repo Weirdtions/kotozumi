@@ -1,7 +1,7 @@
 import type { Vn } from "../types/models";
 import { useLibraryStore } from "../store/useLibraryStore";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Download, FolderOpen } from "lucide-react";
+import { Link2, List, CheckCircle2, Download, FolderOpen } from "lucide-react";
 import { useI18n } from "../i18n";
 import { api, engine, engineMessage, toAppError, type EngineStatus } from "../lib/tauri";
 
@@ -12,10 +12,12 @@ export function TextEngine({
   mode,
   gameId,
   connected,
+  executable,
 }: {
   mode: "guide" | "settings" | "reader";
   gameId?: number | null;
   connected?: boolean;
+  executable?: string;
 }) {
   const { t } = useI18n();
   const [status, setStatus] = useState<EngineStatus>();
@@ -168,7 +170,12 @@ export function TextEngine({
               {mode === "reader" && connected ? <CheckCircle2 size={16} className="text-emerald-300"/> : null}
               LunaTranslator · {t("engine.installed")}
             </span>
-            {mode === "reader" && connected && gameId && status.enabled && <p>{t("engine.guide")}</p>}
+            {mode === "reader" && connected && gameId && (
+              <ol className="mx-auto max-w-md space-y-2 text-left text-sm">
+                <li><Link2 className="mr-2 inline text-amber-soft" size={17}/>{t("engine.guide")} <strong className="break-all">{executable}</strong></li>
+                <li><List className="mr-2 inline text-amber-soft" size={17}/>{t("engine.selectLine")}</li>
+              </ol>
+            )}
             {mode === "guide" && status.enabled && (
               <label className="block">
                 <input

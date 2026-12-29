@@ -365,3 +365,10 @@ export function engineMessage(message: string) {
     default: return message;
   }
 }
+
+export const expandLibrary = () => getCurrentWebviewWindow().maximize();
+export const dialogue = {
+  read: (sessionId: number, top: number, bottom: number) =>
+    call<string>("read_dialogue", { sessionId, top, bottom }),
+  accept: (sessionId: number, text: string) => call<void>("accept_dialogue", { sessionId, text }),
+};

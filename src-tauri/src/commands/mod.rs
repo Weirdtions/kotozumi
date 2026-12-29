@@ -6,6 +6,7 @@ pub mod jiten;
 pub mod launcher;
 pub mod library;
 pub mod mining;
+pub mod ocr;
 pub mod reader;
 pub mod settings;
 pub mod stats;

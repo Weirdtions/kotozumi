@@ -149,7 +149,7 @@ fn unpack(file: fs::File, dest: &Path, arch: &str, port: u16) -> AppResult<()> {
             copy_dir(&user, &fresh.join("userconfig"))?
         }
     }
-    super::config::configure(&fresh, port)?;
+    super::config::configure(&fresh, port, None)?;
     if existing {
         fs::rename(dest, &old)?
     }

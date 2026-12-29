@@ -1,3 +1,4 @@
+import { DialoguePanel } from "./DialoguePanel";
 import { TextEngine } from "../../components/TextEngine";
 import {
   useCallback,
@@ -23,6 +24,7 @@ export function ReaderWindow() {
   const { t } = useI18n();
   const telemetry = useReaderStore(s => s.telemetry);
   const lines = useReaderStore((s) => s.lines);
+  const executable = useReaderStore(s => s.vns.find(v => v.id === telemetry.vnId)?.exePath.split(/[\\/]/).pop());
   const dict = useDictionary(lines);
   const settings = useReaderStore((s) => s.settings);
   const wsStatus = useReaderStore((s) => s.wsStatus);
@@ -128,8 +130,9 @@ export function ReaderWindow() {
         </button>
       )}
       <TelemetryHud />
+      {telemetry.sessionId != null && <DialoguePanel key={telemetry.sessionId} sessionId={telemetry.sessionId} />}
       {telemetry.source === "launcher" && telemetry.linesRead === 0 && lines.length > 0 && (
-        <TextEngine mode="reader" connected={connected} gameId={telemetry.vnId}/>
+        <TextEngine mode="reader" executable={executable} connected={connected} gameId={telemetry.vnId}/>
       )}
 
       {(failure || restarting) && (
@@ -199,7 +202,7 @@ export function ReaderWindow() {
               <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-washi-500">
                 {t(connected ? "reader.waitingFriendlyDesc" : "engine.offlineHint")}
               </p>
-              <TextEngine mode="reader" connected={connected} gameId={telemetry.source === "launcher" ? telemetry.vnId : null} />
+              <TextEngine mode="reader" executable={executable} connected={connected} gameId={telemetry.source === "launcher" ? telemetry.vnId : null} />
               <code className="mt-2 max-w-full break-all rounded-lg border border-white/[0.07] bg-ink-900 px-2 py-0.5 font-mono text-[11px] text-washi-300">
                 {wsStatus.url}
               </code>

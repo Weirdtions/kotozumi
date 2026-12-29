@@ -220,7 +220,7 @@ pub async fn run(
     if !exe.exists() {
         download(app, s, arch, port).await?
     }
-    config::configure(&root, port)?;
+    config::configure(&root, port, Some(&s.repo.get_settings().await?.ui_language))?;
     let commands = LunaTranslator.commands(s.platform.as_ref(), spec, steam, &exe, running.pid)?;
     if s.sessions
         .get(vn.id)

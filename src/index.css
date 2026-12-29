@@ -121,3 +121,20 @@
   .library-covers { justify-items: center; }
   .library-covers > * { width: 100%; }
 }
+
+/* Keep a usable launcher when a tiling compositor allocates a very narrow column. */
+.koto-rail { display: none; }
+@media (max-width: 319px), (max-height: 279px) {
+  .koto-main > :not(.koto-rail) { display: none !important; }
+  .koto-main .koto-rail {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 8px 0; overflow: auto;
+  }
+  .koto-rail button {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 40px; min-width: 40px; padding: 8px; border-radius: 10px;
+    background: #232329; font-size: 13px;
+  }
+  .koto-rail button:hover { color: #ffbf55; }
+}
+@media (max-width: 179px) { .koto-rail span { display: none; } }

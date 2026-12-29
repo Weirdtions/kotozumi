@@ -71,9 +71,11 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 while let Some((line, captured_at)) = line_rx.recv().await {
                     let st = ingest_handle.state::<AppState>();
-                    st.telemetry
-                        .ingest_line(&st.repo, &ingest_handle, line, captured_at)
-                        .await;
+                    if let Err(err) = st.telemetry
+                        .ingest_line(&st.repo, &ingest_handle, line, captured_at, None)
+                        .await {
+                        tracing::error!(%err, "failed to persist hooked text line");
+                    }
                 }
             });
 
@@ -139,6 +141,8 @@ pub fn run() {
             commands::mining::save_mining_settings,
             commands::mining::list_capturable_windows,
             commands::mining::set_capture_window,
+            commands::ocr::read_dialogue,
+            commands::ocr::accept_dialogue,
             commands::mining::recording_status,
             commands::mining::has_opus,
             commands::mining::preview_mine_media,

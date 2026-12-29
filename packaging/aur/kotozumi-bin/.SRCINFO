@@ -21,6 +21,7 @@ pkgbase = kotozumi-bin
 	optdepends = grim: capture the visible game region on Hyprland
 	optdepends = pipewire: process audio recording
 	optdepends = libpulse: optional output monitor with parec
+	optdepends = tesseract: read Japanese dialogue from the screen
 	optdepends = ffmpeg: encode Opus clips
 	optdepends = gnome-keyring: store the Jiten API key
 	provides = kotozumi

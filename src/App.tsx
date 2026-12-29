@@ -7,7 +7,8 @@ import { LibraryView } from "./features/library/LibraryView";
 
 import { ReaderWindow } from "./features/reader";
 
-import { engine, engineMessage, events, isReaderWindow } from "./lib/tauri";
+import { BookOpen, Maximize2 } from "lucide-react";
+import { api, expandLibrary, engine, engineMessage, events, isReaderWindow } from "./lib/tauri";
 import { useLibraryStore } from "./store/useLibraryStore";
 
 const OnboardingModal = lazy(async () => ({
@@ -90,6 +91,15 @@ function MainApp() {
 
   return (
     <div className="koto-main flex h-screen w-screen overflow-hidden bg-ink-950 text-washi-100">
+      <nav className="koto-rail">
+        <strong className="text-xl text-amber-soft">言</strong>
+        <button type="button" title={translate("rail.expand")} aria-label={translate("rail.expand")} onClick={() => void expandLibrary()}>
+          <Maximize2 size={21} /><span>{translate("rail.expand")}</span>
+        </button>
+        <button type="button" title={translate("sidebar.openReader")} aria-label={translate("sidebar.openReader")} onClick={() => void api.openReaderWindow()}>
+          <BookOpen size={21} /><span>{translate("sidebar.openReader")}</span>
+        </button>
+      </nav>
       <Sidebar activeView={view} onSelectView={setView} onOpenHelp={() => openOnboarding(1)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Suspense fallback={null}>
