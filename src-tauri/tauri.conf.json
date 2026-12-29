@@ -17,8 +17,8 @@
         "title": "Kotozumi — 言積み",
         "width": 1320,
         "height": 840,
-        "minWidth": 960,
-        "minHeight": 600,
+        "minWidth": 340,
+        "minHeight": 360,
         "center": true
       }
     ],

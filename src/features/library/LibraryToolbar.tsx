@@ -72,7 +72,7 @@ export function LibraryToolbar({ onAddVn }: LibraryToolbarProps) {
   const isRefreshingAll = libraryRefresh !== null;
 
   return (
-    <header className="shrink-0 border-b border-white/[0.06] bg-ink-900/70 px-6 py-4 backdrop-blur-md">
+    <header className="library-tools shrink-0 border-b border-white/[0.06] bg-ink-900/70 px-6 py-4 backdrop-blur-md">
       <div className="flex flex-wrap items-center gap-3">
         {/* Search */}
         <div className="relative min-w-[220px] flex-1">
@@ -99,6 +99,9 @@ export function LibraryToolbar({ onAddVn }: LibraryToolbarProps) {
         {/* Range filters toggle */}
         <button
           type="button"
+          title={t("library.filters")}
+          aria-label={t("library.filters")}
+          aria-expanded={filtersOpen}
           onClick={() => setFiltersOpen((o) => !o)}
           className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
             filtersOpen || activeRangeCount > 0
@@ -147,6 +150,8 @@ export function LibraryToolbar({ onAddVn }: LibraryToolbarProps) {
         {/* Add VN */}
         <button
           type="button"
+          title={t("library.addVn")}
+          aria-label={t("library.addVn")}
           onClick={onAddVn}
           className="flex items-center gap-1.5 rounded-xl bg-amber-accent px-4 py-2 text-sm font-semibold text-ink-950 shadow-sm shadow-amber-accent/20 transition-colors hover:bg-amber-soft"
         >

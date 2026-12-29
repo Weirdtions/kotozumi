@@ -26,6 +26,12 @@ export function ReaderWindow() {
   const dict = useDictionary(lines);
   const settings = useReaderStore((s) => s.settings);
   const wsStatus = useReaderStore((s) => s.wsStatus);
+  const connected = wsStatus.status === "connected";
+  const failure = useReaderStore(s => s.engineFailure);
+  const restarting = useReaderStore(s => s.restarting);
+  const restartEngine = useReaderStore(s => s.restartEngine);
+  const [copyState, setCopyState] = useState<"common.copied" | "common.copyFailed" | null>(null);
+  useEffect(() => setCopyState(null), [failure]);
   const bootstrapping = useReaderStore((s) => s.bootstrapping);
   const errorMessage = useReaderStore((s) => s.errorMessage);
 
@@ -52,7 +58,7 @@ export function ReaderWindow() {
     const unlisteners: Array<() => void> = [];
 
     void Promise.all([
-      engine.error(msg => useReaderStore.setState({errorMessage: engineMessage(msg)})),
+      engine.error(msg => useReaderStore.setState({engineFailure: msg})),
       events.onTexthookStatusChanged(setWsStatus),
       events.onReaderLineReceived(appendLine),
       events.onTelemetryUpdated(setTelemetry),
@@ -123,9 +129,32 @@ export function ReaderWindow() {
       )}
       <TelemetryHud />
       {telemetry.source === "launcher" && telemetry.linesRead === 0 && lines.length > 0 && (
-        <TextEngine mode="reader" gameId={telemetry.vnId}/>
+        <TextEngine mode="reader" connected={connected} gameId={telemetry.vnId}/>
       )}
 
+      {(failure || restarting) && (
+        <section role="alert" className="max-h-[40vh] shrink-0 overflow-y-auto border-b border-amber-500/25 bg-amber-950/25 p-3 text-xs leading-relaxed text-washi-100">
+          <div className="mx-auto max-w-2xl space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <p>{failure ? engineMessage(failure) : t("engine.trying")}</p>
+              {failure && <button type="button" aria-label={t("common.dismissError")} onClick={() => useReaderStore.setState({engineFailure:null})}><X size={16}/></button>}
+            </div>
+            {failure && <>
+              <details>
+                <summary className="cursor-pointer text-amber-soft">{t("reader.waitingTechDetails")}</summary>
+                <pre className="my-2 rounded-lg bg-ink-950 p-3 text-[11px] whitespace-pre-wrap [overflow-wrap:anywhere]">{failure.includes("\n") ? failure.slice(failure.indexOf("\n")+1) : wsStatus.message || wsStatus.url}</pre>
+              </details>
+              <div className="flex flex-wrap gap-2">
+                {telemetry.source === "launcher" && <button type="button" onClick={() => void restartEngine()} className="rounded-lg bg-amber-soft px-3 py-2 font-semibold text-ink-950">{t("engine.retry")}</button>}
+                <button type="button" className="rounded-lg border border-white/15 px-3 py-2" onClick={async () => {
+                  try { await navigator.clipboard.writeText([failure, wsStatus.url, wsStatus.message].filter(Boolean).join("\n")); setCopyState("common.copied"); }
+                  catch { setCopyState("common.copyFailed"); }
+                }}>{t(copyState ?? "engine.copyReport")}</button>
+              </div>
+            </>}
+          </div>
+        </section>
+      )}
       {errorMessage && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-rose-500/30 bg-rose-950/45 px-3.5 py-2 text-xs text-rose-200">
           <span className="break-words">{errorMessage}</span>
@@ -165,13 +194,13 @@ export function ReaderWindow() {
                 Kotozumi Reader
               </p>
               <h2 className="mt-1 text-sm font-semibold text-washi-100">
-                {t("reader.waitingTitle")}
+                {t(connected ? "reader.waitingTitle" : "engine.awaiting")}
               </h2>
               <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-washi-500">
-                {t("reader.waitingFriendlyDesc")}
+                {t(connected ? "reader.waitingFriendlyDesc" : "engine.offlineHint")}
               </p>
-              <TextEngine mode="reader" gameId={telemetry.source === "launcher" ? telemetry.vnId : null} />
-              <code className="mt-2 rounded-lg border border-white/[0.07] bg-ink-900 px-2 py-0.5 font-mono text-[11px] text-washi-300">
+              <TextEngine mode="reader" connected={connected} gameId={telemetry.source === "launcher" ? telemetry.vnId : null} />
+              <code className="mt-2 max-w-full break-all rounded-lg border border-white/[0.07] bg-ink-900 px-2 py-0.5 font-mono text-[11px] text-washi-300">
                 {wsStatus.url}
               </code>
 

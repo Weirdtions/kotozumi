@@ -229,7 +229,7 @@ export function SettingsView({ onOpenOnboarding }: SettingsViewProps) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-ink-900/70 px-6 py-4 backdrop-blur-md">
+      <header className="flex flex-wrap shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-ink-900/70 px-6 py-4 backdrop-blur-md">
         <div>
           <div className="flex items-baseline gap-2">
             <h1 className="text-lg font-semibold tracking-tight text-washi-100">
@@ -250,7 +250,7 @@ export function SettingsView({ onOpenOnboarding }: SettingsViewProps) {
         </button>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-6 py-6">
+      <main className="settings-content flex-1 overflow-y-auto px-6 py-6">
         <div className="mx-auto max-w-3xl space-y-6 pb-8">
           {/* 0. Language selector */}
           <section className="rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5">

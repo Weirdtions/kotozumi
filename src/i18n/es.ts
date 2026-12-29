@@ -1,6 +1,15 @@
 import type { TranslationDict } from "./en";
 
 export const es = {
+  "engine.engineSpawn": "No se pudo iniciar LunaTranslator. Comprueba que el lanzador indicado esté instalado y que el ejecutable sea accesible.",
+  "engine.engineExited": "LunaTranslator se cerró antes de conectarse. Revisa los detalles de salida. Si usas Steam, comprueba la versión de Proton y reinicia el motor.",
+  "engine.engineTimeout": "LunaTranslator arrancó, pero el WebSocket no se conectó en 45 segundos. Comprueba si hay un aviso pendiente al arrancar y revisa el puerto del servicio de red.",
+  "engine.engineCancelled": "El arranque se canceló porque el lector se desconectó o cambió de servidor.",
+  "engine.installed": "Instalado",
+  "engine.awaiting": "Esperando conexión",
+  "engine.trying": "Iniciando el motor de texto…",
+  "engine.offlineHint": "El lector aún no se ha conectado. Comprueba que el motor de texto esté abierto y escuche en esta dirección.",
+  "engine.copyReport": "Copiar diagnóstico",
   "engine.intro": "Instala LunaTranslator una vez. Al pulsar Jugar, Kotozumi abre el lector e inicia el motor adecuado para tu juego.",
   "engine.install": "Instalar motor de texto automáticamente",
   "engine.quick": "Instalar motor de texto (1 clic)",

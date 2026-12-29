@@ -89,7 +89,7 @@ function MainApp() {
   }, [bootstrapping, onboardingCompleted]);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-ink-950 text-washi-100">
+    <div className="koto-main flex h-screen w-screen overflow-hidden bg-ink-950 text-washi-100">
       <Sidebar activeView={view} onSelectView={setView} onOpenHelp={() => openOnboarding(1)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Suspense fallback={null}>

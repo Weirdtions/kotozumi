@@ -109,7 +109,7 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
       {/* Main grid area */}
       <main className="flex-1 overflow-y-auto px-6 py-6">
         {bootstrapping ? (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+          <div className="library-covers grid gap-4">
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
@@ -178,7 +178,7 @@ export function LibraryView({ onOpenSettings }: LibraryViewProps) {
             </div>
           )
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+          <div className="library-covers grid gap-4">
             {vns.map((vn) => (
               <VnCard
                 key={vn.id}

@@ -125,6 +125,9 @@ fn choose(tools: &[PathBuf], mapping: Option<&Node>, id: &str, pfx: &Path) -> Op
         n.text("name").or_else(|| n.text("compat_tool"))
     });
     let version = fs::read_to_string(pfx.parent()?.join("version")).unwrap_or_default();
+    // Proton's prefix version (e.g. 11.0-100) is shared by stable and Experimental.
+    // config_info records the actual installation. Only match tools we discovered.
+    let info = fs::read_to_string(pfx.parent()?.join("config_info")).unwrap_or_default();
     let mut best = None;
     for tool in tools {
         let folder = tool.parent()?;
@@ -142,10 +145,11 @@ fn choose(tools: &[PathBuf], mapping: Option<&Node>, id: &str, pfx: &Path) -> Op
             .trim_start_matches("proton")
             .parse::<u32>()
             .unwrap_or_default();
-        let score = (exact, version_match, number, tool);
+        let used = info.lines().any(|line| Path::new(line).starts_with(folder));
+        let score = (used, exact, version_match, number, tool);
         best = Some(best.map_or(score, |old| std::cmp::max(old, score)));
     }
-    best.map(|(_, _, _, p)| p.clone())
+    best.map(|(_, _, _, _, p)| p.clone())
 }
 
 pub fn scan(roots: Vec<PathBuf>, linux: bool, only: Option<u32>) -> Vec<Game> {
@@ -362,4 +366,27 @@ fn global_proton_and_version_fallback() {
         Some(b.join("proton"))
     );
     assert_eq!(choose(&tools, None, "42", &pfx), Some(a.join("proton")));
+}
+
+#[test]
+fn prefix_identifies_experimental_even_when_versions_overlap() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let tools = [
+        root.join("Proton 11.0/proton"),
+        root.join("Proton - Experimental/proton"),
+    ];
+    fs::write(root.join("version"), "11.0-100").unwrap();
+    fs::write(
+        root.join("config_info"),
+        format!(
+            "11.0-100\n{}/files/lib/\n",
+            tools[1].parent().unwrap().display()
+        ),
+    )
+    .unwrap();
+    assert_eq!(
+        choose(&tools, None, "2873080", &root.join("pfx")),
+        Some(tools[1].clone())
+    );
 }

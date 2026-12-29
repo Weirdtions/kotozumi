@@ -47,7 +47,7 @@ impl HookerRuntime for LunaTranslator {
                     c
                 } else {
                     let mut c = Command::new(proton);
-                    c.arg("waitforexitandrun");
+                    c.arg("runinprefix");
                     c
                 };
                 cmd.env("STEAM_COMPAT_DATA_PATH", prefix.parent().unwrap())
@@ -74,46 +74,114 @@ impl HookerRuntime for LunaTranslator {
                 .kill_on_drop(true)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
-                .stderr(Stdio::null());
+                .stderr(Stdio::piped());
             platform::isolate(cmd);
         }
         Ok(commands)
     }
 }
 
+// Drain continuously so verbose Wine output cannot block startup or grow unbounded.
+async fn diagnostic_tail(
+    mut pipe: tokio::process::ChildStderr,
+    tail: std::sync::Arc<std::sync::Mutex<String>>,
+) {
+    use tokio::io::AsyncReadExt;
+    let mut buf = [0; 2048];
+    while let Ok(n) = pipe.read(&mut buf).await {
+        if n == 0 {
+            break;
+        }
+        let mut text = tail.lock().unwrap_or_else(|e| e.into_inner());
+        text.extend(
+            String::from_utf8_lossy(&buf[..n])
+                .chars()
+                .filter(|c| !c.is_control() || *c == '\n'),
+        );
+        if text.len() > 2048 {
+            let mut cut = text.len() - 2048;
+            while !text.is_char_boundary(cut) {
+                cut += 1;
+            }
+            text.drain(..cut);
+        }
+    }
+}
+
 pub async fn start(
     commands: Vec<Command>,
-    port: u16,
+    socket: &crate::texthook::TexthookManager,
+    url: &str,
     alive: impl Fn() -> bool,
 ) -> AppResult<Child> {
-    let mut last = AppError::Validation("engineFailed".into());
+    use crate::events::TexthookStatus;
+    let mut report = vec![url.to_owned()];
+    let mut reason = "engineSpawn";
     for mut cmd in commands {
+        if !alive() {
+            return Err(AppError::NotFound("noGame".into()));
+        }
+        let program = cmd.as_std().get_program().to_string_lossy().into_owned();
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
-                last = e.into();
+                report.push(format!("{program} — {e}"));
                 continue;
             }
         };
-        for _ in 0..100 {
+        let tail = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let mut reader = child
+            .stderr
+            .take()
+            .map(|pipe| tokio::spawn(diagnostic_tail(pipe, tail.clone())));
+        socket.connect(Some(url.into()))?;
+        let mut failure = "timeout (45 s)".to_string();
+        reason = "engineTimeout";
+        let mut ws_error = None;
+        let started = tokio::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(45) {
             tokio::time::sleep(Duration::from_millis(200)).await;
             if !alive() {
                 platform::stop(&mut child).await;
                 return Err(AppError::NotFound("noGame".into()));
             }
-            if child.try_wait()?.is_some() {
+            if let Some(status) = child.try_wait()? {
+                failure = status.to_string();
+                reason = "engineExited";
                 break;
             }
-            if tokio::net::TcpStream::connect(("127.0.0.1", port))
-                .await
-                .is_ok()
-            {
+            let state = socket.status();
+            if state.url != url || state.status == TexthookStatus::Disconnected {
+                platform::stop(&mut child).await;
+                return Err(AppError::Conflict("engineCancelled".into()));
+            }
+            if state.status == TexthookStatus::Connected {
                 return Ok(child);
+            }
+            if state.message.is_some() {
+                ws_error = state.message;
             }
         }
         platform::stop(&mut child).await;
+        if let Some(task) = reader.as_mut() {
+            if tokio::time::timeout(Duration::from_millis(300), task)
+                .await
+                .is_err()
+            {
+                reader.unwrap().abort();
+            }
+        }
+        let text = tail.lock().unwrap_or_else(|e| e.into_inner());
+        report.push(format!(
+            "{program} — {failure}\n{}\n{}",
+            ws_error.unwrap_or_default(),
+            text.trim()
+        ));
     }
-    Err(last)
+    Err(AppError::Validation(format!(
+        "{reason}\n{}",
+        report.join("\n\n")
+    )))
 }
 
 #[test]
@@ -156,13 +224,59 @@ fn commands_for_all_runners() {
         .as_std()
         .get_envs()
         .any(|(k, _)| k == "STEAM_COMPAT_DATA_PATH"));
-    assert_eq!(
-        cmds[0].as_std().get_args().next().unwrap(),
-        "waitforexitandrun"
-    );
+    assert_eq!(cmds[0].as_std().get_args().next().unwrap(), "runinprefix");
     assert_eq!(cmds[1].as_std().get_program(), "protontricks-launch");
     assert_eq!(
         cmds[1].as_std().get_args().take(2).collect::<Vec<_>>(),
         ["--appid", "123"]
     );
+}
+
+#[tokio::test]
+async fn startup_keeps_failure_details_across_fallbacks() {
+    let url = "ws://127.0.0.1:0/api/ws/text/origin";
+    let socket = crate::texthook::TexthookManager::new(url.into(), 200);
+    let mut exiting = Command::new(std::env::current_exe().unwrap());
+    exiting
+        .arg("--invalid-kotozumi-test-option")
+        .stderr(Stdio::piped());
+    let err = start(
+        vec![exiting, Command::new("missing-kotozumi-runner")],
+        &socket,
+        url,
+        || true,
+    )
+    .await
+    .unwrap_err()
+    .to_string();
+    socket.disconnect();
+    assert!(err.starts_with("engineExited\n"));
+    assert!(err.contains("invalid-kotozumi-test-option"));
+    assert!(err.contains("missing-kotozumi-runner"));
+}
+
+#[tokio::test]
+async fn startup_requires_a_websocket_handshake() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/api/ws/text/origin", listener.local_addr().unwrap());
+    let socket = crate::texthook::TexthookManager::new(url.clone(), 200);
+    let mut cmd = platform::test_command();
+    platform::isolate(&mut cmd);
+    let server = async {
+        let (stream, _) = listener.accept().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(450)).await;
+        tokio_tungstenite::accept_async(stream).await.unwrap()
+    };
+    let (result, _ws) = tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(start(vec![cmd], &socket, &url, || true), server)
+    })
+    .await
+    .unwrap();
+    let mut child = result.unwrap();
+    assert_eq!(
+        socket.status().status,
+        crate::events::TexthookStatus::Connected
+    );
+    socket.disconnect();
+    platform::stop(&mut child).await;
 }

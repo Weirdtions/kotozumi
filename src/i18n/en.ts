@@ -1,4 +1,13 @@
 export const en = {
+  "engine.engineSpawn": "LunaTranslator could not start. Check that the listed runner is installed and the executable is accessible.",
+  "engine.engineExited": "LunaTranslator closed before connecting. Check the exit details below. For Steam games, verify the Proton version and restart the engine.",
+  "engine.engineTimeout": "LunaTranslator started but the WebSocket did not connect within 45 seconds. Check for a startup dialog and verify the network service port.",
+  "engine.engineCancelled": "Startup stopped because the Reader disconnected or switched servers.",
+  "engine.installed": "Installed",
+  "engine.awaiting": "Waiting for a connection",
+  "engine.trying": "Starting the text engine…",
+  "engine.offlineHint": "The reader has not connected yet. Check that your text engine is running and listening at this address.",
+  "engine.copyReport": "Copy diagnostic details",
   "engine.intro": "Install LunaTranslator once. When you press Play, Kotozumi opens the reader and starts the right engine for your game.",
   "engine.install": "Install text engine automatically",
   "engine.quick": "Install text engine (1 click)",

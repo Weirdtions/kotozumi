@@ -356,10 +356,12 @@ export const engine = {
   error: (fn: (msg: string) => void) => listen<string>("hooker:error", e => fn(e.payload)),
 };
 export function engineMessage(message: string) {
-  switch (message) {
+  const [reason] = message.split("\n");
+  switch (reason) {
+    case "engineExited": case "engineSpawn": case "engineTimeout": case "engineCancelled":
     case "protonMissing": case "steamMissing": case "steamTimeout": case "steamRunning":
     case "engineBusy": case "engineFailed": case "noGame": case "portBusy":
-      return translate(`engine.${message}`);
+      return translate(`engine.${reason}`);
     default: return message;
   }
 }

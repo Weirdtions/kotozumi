@@ -75,3 +75,49 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.24);
 }
+
+
+/* Let the webview reflow when the compositor tiles it beside the Reader. */
+.library-covers {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+}
+.library-covers > * { min-width: 0; max-width: 18rem; }
+.library-tools { max-height: 58vh; overflow-y: auto; }
+
+@media (max-width: 959px) {
+  .koto-main { flex-direction: column; }
+  .koto-main > .flex-1 { min-height: 0; }
+  .koto-nav {
+    width: 100%; flex-direction: row; align-items: center;
+    padding: 6px 12px; gap: 10px;
+    border-bottom: 1px solid rgb(255 255 255 / 8%);
+  }
+  .koto-nav > div:first-child, .koto-nav .nav-footer, .koto-nav nav,
+  .koto-nav nav > div { padding: 0; border: 0; margin: 0; }
+  .koto-nav > div:first-child > div:last-child, .koto-nav .nav-playing,
+  .koto-nav .nav-footer span, .koto-nav nav button > span:nth-child(2) { display: none; }
+  .koto-nav nav { display: flex; align-items: center; gap: 4px; }
+  .koto-nav nav > button, .koto-nav nav > div { flex: 1; width: auto; }
+  .koto-nav nav button { justify-content: center; padding: 10px 5px; white-space: nowrap; }
+  .koto-nav nav button > span { gap: 6px; }
+  .koto-nav .nav-footer button { padding: 8px; }
+  .koto-main main, .koto-main header { padding: 12px; }
+  .library-tools > div:first-child { gap: 8px; }
+  .library-tools > div:first-child > div:first-child { min-width: 0; flex-basis: 100%; }
+  .library-tools > div:first-child > div:nth-child(3) { flex: 1; min-width: 0; }
+  .library-tools select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+}
+@media (max-width: 600px) {
+  .koto-nav nav button > span > span, .library-tools > div:first-child > button:first-of-type > span:first-of-type { display: none; }
+  .koto-nav nav svg, .koto-nav .nav-footer svg { width: 18px; height: 18px; }
+  .library-covers { gap: 12px; }
+  .settings-content section > div:first-child, .settings-content form > div { flex-wrap: wrap; }
+  .settings-content :is(input, select, button) { max-width: 100%; }
+  .settings-content .grid { grid-template-columns: minmax(0, 1fr); }
+  .settings-content :is(p,code) { overflow-wrap: anywhere; }
+}
+@media (max-width: 460px) {
+  .library-tools > div:first-child > button:last-child > span { display: none; }
+  .library-covers { justify-items: center; }
+  .library-covers > * { width: 100%; }
+}

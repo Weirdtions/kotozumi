@@ -284,7 +284,7 @@ async fn run_reconnect_loop(
                     generation,
                     TexthookStatus::Error,
                     &url,
-                    Some(format!("Sin conexión con {url}: {err}")),
+                    Some(format!("{url} — {err}")),
                 );
             }
         }

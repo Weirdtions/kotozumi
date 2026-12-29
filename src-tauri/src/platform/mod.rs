@@ -238,7 +238,7 @@ pub fn copy_wine_env(cmd: &mut Command, pid: Option<u32>) {
 }
 
 #[cfg(test)]
-pub fn test_child() -> Child {
+pub fn test_command() -> Command {
     let mut cmd = if cfg!(windows) {
         let mut c = Command::new("ping.exe");
         c.args(["-n", "15", "127.0.0.1"]);
@@ -248,11 +248,15 @@ pub fn test_child() -> Child {
         c.arg("15");
         c
     };
+    cmd.stdout(Stdio::null()).kill_on_drop(true);
+    cmd
+}
+
+#[cfg(test)]
+pub fn test_child() -> Child {
+    let mut cmd = test_command();
     isolate(&mut cmd);
-    cmd.stdout(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()
-        .unwrap()
+    cmd.spawn().unwrap()
 }
 
 #[cfg(test)]

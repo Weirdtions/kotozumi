@@ -229,8 +229,7 @@ pub async fn run(
         return Err(AppError::NotFound("noGame".into()));
     }
     let url = preset(app, s, port).await?;
-    s.texthook.connect(Some(url))?;
-    let mut child = launcher::start(commands, port, || {
+    let mut child = launcher::start(commands, &s.texthook, &url, || {
         s.sessions
             .get(vn.id)
             .is_some_and(|g| g.session_id == running.session_id)
@@ -245,7 +244,6 @@ pub async fn run(
         return Ok(());
     }
     *active = Some((running.session_id, child));
-    s.texthook.connect(None)?;
     Ok(())
 }
 

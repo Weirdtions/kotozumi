@@ -11,9 +11,11 @@ const button =
 export function TextEngine({
   mode,
   gameId,
+  connected,
 }: {
   mode: "guide" | "settings" | "reader";
   gameId?: number | null;
+  connected?: boolean;
 }) {
   const { t } = useI18n();
   const [status, setStatus] = useState<EngineStatus>();
@@ -162,11 +164,11 @@ export function TextEngine({
         status &&
         (installed ? (
           <>
-            <span className="inline-flex items-center gap-2 text-emerald-300">
-              <CheckCircle2 size={16} />
-              LunaTranslator · {t("engine.ready")}
+            <span className="inline-flex items-center gap-2 text-washi-300">
+              {mode === "reader" && connected ? <CheckCircle2 size={16} className="text-emerald-300"/> : null}
+              LunaTranslator · {t("engine.installed")}
             </span>
-            {mode === "reader" && gameId && <p>{t("engine.guide")}</p>}
+            {mode === "reader" && connected && gameId && status.enabled && <p>{t("engine.guide")}</p>}
             {mode === "guide" && status.enabled && (
               <label className="block">
                 <input

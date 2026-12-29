@@ -1,6 +1,15 @@
 import type { TranslationDict } from "./en";
 
 export const ja = {
+  "engine.engineSpawn": "LunaTranslator を起動できません。表示された実行環境と実行ファイルを確認してください。",
+  "engine.engineExited": "接続前に LunaTranslator が終了しました。終了情報と Steam の Proton バージョンを確認し、再起動してください。",
+  "engine.engineTimeout": "LunaTranslator 起動後 45 秒以内に接続できませんでした。起動時のダイアログとネットワークサービスのポートを確認してください。",
+  "engine.engineCancelled": "リーダーの切断または接続先の変更により起動を中止しました。",
+  "engine.installed": "インストール済み",
+  "engine.awaiting": "接続待ち",
+  "engine.trying": "テキスト抽出エンジンを起動中…",
+  "engine.offlineHint": "リーダーは未接続です。テキスト抽出ツールが起動し、次のアドレスで待ち受けていることを確認してください。",
+  "engine.copyReport": "診断情報をコピー",
   "engine.intro": "LunaTranslator を一度インストールすると、プレイ時にリーダーとゲームに合った抽出エンジンが起動します。",
   "engine.install": "テキスト抽出エンジンを自動インストール",
   "engine.quick": "ワンクリックでインストール",
