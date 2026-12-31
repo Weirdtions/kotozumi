@@ -189,3 +189,7 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running Kotozumi");
 }
+
+#[cfg(feature = "benchmarks")]
+#[path = "../benchmarks/engines.rs"]
+pub mod engine_bench;

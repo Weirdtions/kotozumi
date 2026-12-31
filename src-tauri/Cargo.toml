@@ -70,3 +70,10 @@ gtk = "0.19"
 # Keep full-screen OCR resizing responsive in desktop test builds.
 [profile.dev.package.image]
 opt-level = 3
+
+[features]
+benchmarks = []
+
+[[example]]
+name = "suite"
+required-features = ["benchmarks"]

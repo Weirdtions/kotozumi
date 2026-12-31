@@ -48,6 +48,17 @@ pub async fn lookup(
     text: &str,
     offset: usize,
 ) -> AppResult<Vec<DictionaryMatch>> {
+    search(pool, text, offset, false).await
+}
+
+// With an established word boundary, shorter prefixes would be discarded
+// after the query. Skip their deinflection and dictionary joins altogether.
+async fn search(
+    pool: &SqlitePool,
+    text: &str,
+    offset: usize,
+    whole: bool,
+) -> AppResult<Vec<DictionaryMatch>> {
     let window: String = text
         .chars()
         .skip(offset)
@@ -61,6 +72,7 @@ pub async fn lookup(
         .collect::<Vec<_>>()
         .into_iter()
         .rev()
+        .take(if whole { 1 } else { 16 })
     {
         let prefix = &window[..start + c.len_utf8()];
         for candidate in candidates(&hiragana(prefix)) {
@@ -198,7 +210,7 @@ async fn expression(
     .fetch_optional(pool)
     .await?;
     if let Some((phrase, start)) = found {
-        let mut matches = lookup(pool, &phrase, 0).await?;
+        let mut matches = search(pool, &phrase, 0, true).await?;
         matches.retain(|m| m.matched_text == phrase);
         if !matches.is_empty() {
             return Ok(Some(Selection {
@@ -228,7 +240,7 @@ async fn from_analysis(
             return Ok(Some(selection));
         }
     }
-    let mut matches = lookup(pool, &surface, 0).await?;
+    let mut matches = search(pool, &surface, 0, true).await?;
     matches.retain(|m| m.match_len == len);
     if span.proper && !matches.iter().any(|m| m.expression == surface) {
         let mut name = kana_entry(pool, surface.clone(), len, Some(&span.reading)).await?;
@@ -260,7 +272,7 @@ async fn from_analysis(
             && !span.lemma.is_empty()
             && !matches.iter().any(|m| m.expression == span.lemma)
         {
-            let mut base = lookup(pool, &span.lemma, 0).await?;
+            let mut base = search(pool, &span.lemma, 0, true).await?;
             base.retain(|m| {
                 m.matched_text == span.lemma
                     && (m.expression == span.lemma || m.reading == span.lemma)

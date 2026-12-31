@@ -2,6 +2,7 @@
 //! across frames, serialized off the async runtime to bound CPU and RAM.
 mod context;
 mod paddle;
+mod resample;
 use super::{Frame, Line};
 use image::{DynamicImage, RgbImage};
 use ort::{session::Session, value::Tensor};
@@ -65,26 +66,30 @@ fn infer(
     let (rw, rh) = (scaled(img.width()), scaled(img.height()));
     let plane = (w * h) as usize;
     let mut input = vec![0f32; 3 * plane];
-    let filter = if img.height() <= 13 && h == 32 {
-        image::imageops::FilterType::Lanczos3
+    if [w, h] == [960, 544] {
+        resample::detector(img, rw as usize, rh as usize, w as usize, &mut input);
     } else {
-        image::imageops::FilterType::Triangle
-    };
-    let pixels = DynamicImage::ImageRgb8(img.clone())
-        .resize_exact(rw, rh, filter)
-        .into_rgb8();
-    let (blue, rest) = input.split_at_mut(plane);
-    let (green, red) = rest.split_at_mut(plane);
-    for (y, row) in pixels.as_raw().chunks_exact(rw as usize * 3).enumerate() {
-        let start = y * w as usize;
-        let range = start..start + rw as usize;
-        let b = &mut blue[range.clone()];
-        let g = &mut green[range.clone()];
-        let r = &mut red[range];
-        for (i, &[rr, gg, bb]) in row.as_chunks::<3>().0.iter().enumerate() {
-            b[i] = bb as f32 / 255.;
-            g[i] = gg as f32 / 255.;
-            r[i] = rr as f32 / 255.;
+        let filter = if img.height() <= 13 && h == 32 {
+            image::imageops::FilterType::Lanczos3
+        } else {
+            image::imageops::FilterType::Triangle
+        };
+        let pixels = DynamicImage::ImageRgb8(img.clone())
+            .resize_exact(rw, rh, filter)
+            .into_rgb8();
+        let (blue, rest) = input.split_at_mut(plane);
+        let (green, red) = rest.split_at_mut(plane);
+        for (y, row) in pixels.as_raw().chunks_exact(rw as usize * 3).enumerate() {
+            let start = y * w as usize;
+            let range = start..start + rw as usize;
+            let b = &mut blue[range.clone()];
+            let g = &mut green[range.clone()];
+            let r = &mut red[range];
+            for (i, &[rr, gg, bb]) in row.as_chunks::<3>().0.iter().enumerate() {
+                b[i] = bb as f32 / 255.;
+                g[i] = gg as f32 / 255.;
+                r[i] = rr as f32 / 255.;
+            }
         }
     }
     let images = Tensor::from_array(([1, 3, h as usize, w as usize], input))?;
@@ -627,4 +632,31 @@ fn avoids_blank_margins_but_recovers_clipped_strokes() {
     assert_eq!(crop_bounds(&img, &r).0, 10);
     let at_edge = Prediction { x: 0, y: 0, ..r };
     assert_eq!(crop_bounds(&img, &at_edge), (0, 0, 420, 32));
+}
+
+/// Replay a weak glyph and a competing recognition without running inference.
+#[cfg(feature = "benchmarks")]
+pub(crate) fn replay(
+    text: &str,
+    index: usize,
+    alternative: char,
+    score: f32,
+    vertical: bool,
+) -> String {
+    let mut glyphs: Vec<_> = text
+        .chars()
+        .enumerate()
+        .map(|(i, c)| (20 * i as u32, 20, c, if i == index { score } else { 0.99 }))
+        .collect();
+    let at = index as u32 * 20;
+    let prediction = Prediction {
+        x: if vertical { 0 } else { at },
+        y: if vertical { at } else { 0 },
+        w: 20,
+        h: 20,
+        label: alternative as i64,
+        score: 0.34,
+    };
+    context::correct(&mut glyphs, &[prediction], vertical);
+    glyphs.into_iter().map(|g| g.2).collect()
 }

@@ -1,10 +1,7 @@
 //! Asakura (`asakura-seg`) supplements Sudachi.rs with rule-based deinflection.
 //! Reverse conjugation graph. Each edge specifies both the incoming and
 //! restored part of speech, so a godan ending cannot consume an ichidan stem.
-use std::{
-    collections::{HashMap, HashSet},
-    sync::LazyLock,
-};
+use std::{collections::HashMap, sync::LazyLock};
 
 #[derive(Clone, Debug)]
 pub struct Candidate {
@@ -193,7 +190,9 @@ pub fn candidates(term: &str) -> Vec<Candidate> {
         pos: "",
         chain: vec![],
     }];
-    let mut seen = HashSet::new();
+    // Candidate lists are short and bounded. Reuse the output as the set
+    // instead of allocating a hash table and copying every restored string.
+
     let mut cursor = 0;
     while cursor < out.len() && out.len() < 128 {
         let c = out[cursor].clone();
@@ -212,7 +211,7 @@ pub fn candidates(term: &str) -> Vec<Candidate> {
                 let term = format!("{}{}", &c.term[..idx], rule.replacement);
                 if term.is_empty()
                     || (idx == 0 && rule.to == "v1" && term == "る")
-                    || !seen.insert((term.clone(), rule.to))
+                    || out[1..].iter().any(|v| v.pos == rule.to && v.term == term)
                 {
                     continue;
                 }

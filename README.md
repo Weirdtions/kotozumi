@@ -187,6 +187,14 @@ pnpm tsc --noEmit && pnpm build
 # Rust check, strict clippy lints, and unit/integration tests
 (cd src-tauri && cargo check --all-targets && cargo clippy --all-targets -- -D warnings && cargo test)
 
+# Generate the interactive benchmark report from archived predictions
+python3 -B src-tauri/benchmarks/leaderboard.py
+
+# Release suite for all seven engines, cursor lookup and SQLite
+python3 -B src-tauri/benchmarks/run.py /tmp/kotozumi-results.json
+python3 -B src-tauri/benchmarks/run.py --engine miyuki --details /tmp/miyuki.json.gz
+python3 -B src-tauri/benchmarks/run.py --report --details docs/benchmarks/engines-v2.json.gz
+
 # nagato-ocr accuracy and timing (see docs/OCR_BENCHMARK.md)
 python3 scripts/ocr-bench.py
 python3 scripts/ocr-bench.py --challenge
@@ -194,6 +202,8 @@ python3 scripts/ocr-bench.py --challenge
 # Offline dictionary import & lookup latency benchmark
 (cd src-tauri && cargo run --release --example dictionary_bench -- /path/to/jitendex.zip)
 ```
+
+See [release benchmarks](docs/benchmarks.md) for prerequisites, the 300-sentence corpus, measured results and instructions to compare builds.
 
 For multi-device sync configuration (GitHub Device Flow `KOTOZUMI_GITHUB_CLIENT_ID`, local sync folders, and portable `.kotozumi.json` backups), see [docs/SYNC_SETUP.md](docs/SYNC_SETUP.md).
 

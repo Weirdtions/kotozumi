@@ -1,0 +1,49 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kotozumi · Benchmark</title>
+<style>
+*{box-sizing:border-box}body{font:14px var(--font-sans,system-ui);color:var(--foreground,#232429);margin:0}main{max-width:1080px;margin:auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h2{font:normal 25px Georgia,serif;margin:0}p,footer{color:var(--muted-foreground,#636570);font-size:13px;line-height:1.5}p{margin:9px 0 20px}select,button{font:inherit;color:inherit;background:var(--card,#fafafa);border:1px solid var(--border,#dedee4);border-radius:8px;padding:8px;max-width:100%;cursor:pointer}
+.scroller{overflow-x:auto}#bars{position:relative;margin:16px 0 0 34px;height:252px;min-width:540px;display:flex;align-items:end;gap:2%;padding:0 1%}
+.rule{position:absolute;width:100%;left:0;height:1px;border-top:1px dashed color-mix(in srgb,currentColor 22%,transparent);pointer-events:none}
+.rule span{position:absolute;left:-32px;top:-9px;font-size:12px;color:var(--muted-foreground,#70727b)}
+.bar{position:relative;flex:1;min-width:0;border:0;padding:0;border-radius:5px 5px 0 0;min-height:2px;background:var(--ink)}
+.bar:hover,.bar:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.bar strong{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font:600 13px var(--font-sans,system-ui);font-variant-numeric:tabular-nums}
+.name{position:absolute;top:calc(100% + 12px);right:50%;transform-origin:100% 0;transform:rotate(-52deg);white-space:nowrap;font-size:13px}
+#wrap{padding-bottom:125px;min-width:610px;padding-left:28px;padding-right:12px}
+footer{border-top:1px solid var(--border,#ddd);padding-top:12px}#read{font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--border,#ddd)}td:last-child{text-align:right} @media(min-width:1100px){main{margin-top:48px}}
+</style>
+<main><header><h2>Kotozumi · Prueba estricta</h2><select id="mode" aria-label="Métrica">
+<option>OCR · Página exacta</option><option>OCR · Página normalizada</option><option>OCR · Línea exacta</option><option>Motores · Por tarea</option><option>Nagato · Cinco estilos</option>
+</select></header><p id="note"></p>
+<div class="scroller"><div id="wrap"><div id="bars"></div></div><table hidden><thead><tr><th>Nombre</th><th>Aciertos</th><th>Sobre 100</th></tr></thead><tbody></tbody></table></div>
+<footer><span id="read" aria-live="polite"></span><button id="toggle">Ver tabla</button></footer></main>
+<script>
+const data=__DATA__;
+const notes=[
+"68 páginas con texto · 400 líneas. Un solo cambio de signo, espacio, orden o salto de línea invalida la página.",
+"Mismas páginas tras normalizar Unicode (NFKC). Se conservan los espacios, la puntuación y el orden.",
+"400 líneas en su posición original. Una línea insertada o perdida puede desplazar las siguientes.",
+"Cada motor resuelve una tarea distinta. Los porcentajes miden el cumplimiento de cada prueba y no son intercambiables.",
+"Los mismos 60 diálogos en cinco estilos. La última barra exige una transcripción idéntica en los cinco."
+];
+const el=s=>document.querySelector(s),mode=el('#mode'),bars=el('#bars'),table=el('table');
+function node(tag,txt,cls){const e=document.createElement(tag);e.textContent=txt;e.className=cls||'';return e}
+function render(){
+ const i=mode.selectedIndex,items=[...data[i]];
+ if(i<3)items.sort((a,b)=>b[1]/b[2]-a[1]/a[2]);
+ el('#note').textContent=notes[i];bars.replaceChildren();el('tbody').replaceChildren();
+ for(let n=0;n<=100;n+=20){const rule=node('div','','rule');rule.style.bottom=n+'%';rule.append(node('span',n));bars.append(rule)}
+ items.forEach(([name,x,y,color,unit],index)=>{
+ const val=x*100/y,label=val.toLocaleString('es-ES',{maximumFractionDigits:1}),desc=name+' · '+x+' de '+y+' '+unit+' · '+label+' %';
+ const btn=node('button','','bar');btn.style.height=val+'%';btn.style.setProperty('--ink',color);btn.setAttribute('aria-label',desc);
+ btn.append(node('strong',label),node('span',name,'name'));bars.append(btn);
+ const show=()=>el('#read').textContent=desc;
+ btn.onfocus=btn.onmouseenter=btn.onclick=show;if(!index)show();
+ const tr=node('tr','');tr.append(node('td',name),node('td',x+' / '+y+' '+unit),node('td',label));el('tbody').append(tr)
+ })
+}
+mode.onchange=render;
+el('#toggle').onclick=()=>{table.hidden=!table.hidden;el('#wrap').hidden=!table.hidden;el('#toggle').textContent=table.hidden?'Ver tabla':'Ver gráfico'};
+render();
+</script></html>

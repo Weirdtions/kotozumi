@@ -21,6 +21,12 @@ jobs:
         working-directory: src-tauri
       - run: cargo test
         working-directory: src-tauri
+      - name: Check benchmark instrumentation and scoring
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: |
+          cargo clippy --all-targets --features benchmarks -- -D warnings
+          python3 -B -m unittest discover -s benchmarks
       - name: Validate packaging scripts and version
         if: runner.os == 'Linux'
         run: |

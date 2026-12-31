@@ -635,3 +635,14 @@ fn closing_reader_disables_only_its_ocr_source() {
     controller.stop();
     assert!(!controller.active(Some(1)));
 }
+
+/// Run the production CPU recognizer and full-window history filter without a desktop.
+#[cfg(feature = "benchmarks")]
+pub async fn benchmark_dialogue(image: DynamicImage) -> Result<String, String> {
+    Ok(screen::nagato_ocr::analyze(image, String::new(), 1)
+        .await?
+        .dialogue(0, 100))
+}
+
+#[cfg(feature = "benchmarks")]
+pub(crate) use screen::nagato_ocr::replay;
