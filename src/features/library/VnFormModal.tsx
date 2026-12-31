@@ -14,7 +14,7 @@ import {
 import { CoverArtwork } from "../../components/CoverArtwork";
 import { useI18n } from "../../i18n";
 import { describeDifficulty, formatCharCount, formatCoverage } from "../../lib/format";
-import { api, dialogs, engine, type SteamGame, toAppError } from "../../lib/tauri";
+import { api, dialogs, games as gameApi, type SteamGame, toAppError } from "../../lib/tauri";
 import { useLibraryStore } from "../../store/useLibraryStore";
 import type { JitenDeckPreview, Vn, VnInput } from "../../types/models";
 
@@ -63,7 +63,7 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
   useEffect(() => {
     let active = true;
     setArch("");
-    if (open && exePath) void engine.detect(exePath).then(value => {
+    if (open && exePath) void gameApi.detect(exePath).then(value => {
       if (active) setArch(value);
     }).catch(() => {});
     return () => { active = false; };
@@ -304,7 +304,7 @@ export function VnFormModal({ open, editingVn, onClose }: VnFormModalProps) {
                   setShowSteam(!showSteam);
                   if (showSteam) return;
                   setScanning(true);
-                  try { setGames(await engine.scan()); }
+                  try { setGames(await gameApi.scan()); }
                   catch (e) { setFormError(toAppError(e).message); }
                   finally { setScanning(false); }
                 }}>{scanning ? t("common.detecting") : t("engine.steam")}</button>

@@ -8,7 +8,7 @@ import { LibraryView } from "./features/library/LibraryView";
 import { ReaderWindow } from "./features/reader";
 
 import { BookOpen, Maximize2 } from "lucide-react";
-import { api, expandLibrary, engine, engineMessage, events, isReaderWindow } from "./lib/tauri";
+import { api, expandLibrary, events, isReaderWindow } from "./lib/tauri";
 import { useLibraryStore } from "./store/useLibraryStore";
 
 const OnboardingModal = lazy(async () => ({
@@ -45,13 +45,6 @@ function MainApp() {
     const unlisteners: Array<() => void> = [];
 
     void Promise.all([
-      engine.error((message) =>
-        useLibraryStore.getState().pushToast({
-          tone: "error",
-          title: translate("onboarding.step2.title"),
-          detail: engineMessage(message),
-        }),
-      ),
       events.onSessionUpdated(handleSessionEvent),
       events.onRefreshProgress(handleRefreshProgress),
       events.onSettingsUpdated(handleSettingsUpdated),

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { DEFAULT_LANGUAGE, useI18nStore } from "../../i18n";
-import { api, engine, toAppError } from "../../lib/tauri";
+import { api, toAppError } from "../../lib/tauri";
 import type {
   AppSettings,
   ReaderLineEvent,
@@ -93,9 +93,6 @@ interface ReaderState {
   bootstrapping: boolean;
   loadingHistory: boolean;
   errorMessage: string | null;
-  engineFailure: string | null;
-  restarting: boolean;
-  restartEngine: () => Promise<void>;
 
   bootstrap: () => Promise<void>;
   refreshVns: () => Promise<void>;
@@ -128,21 +125,6 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   loadingHistory: false,
   errorMessage: null,
 
-  engineFailure: null,
-  restarting: false,
-  restartEngine: async () => {
-    const { telemetry, restarting } = get();
-    if (!telemetry.vnId || restarting) return;
-    set({ restarting: true, engineFailure: null });
-    try {
-      await engine.restart(telemetry.vnId);
-    } catch (error) {
-      if (get().telemetry.sessionId === telemetry.sessionId)
-        set({ engineFailure: toAppError(error).message });
-    } finally {
-      set({ restarting: false });
-    }
-  },
   clearError: () => set({ errorMessage: null }),
 
   bootstrap: async () => {
@@ -311,11 +293,11 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     set({ settings });
   },
 
-  setWsStatus: (wsStatus) => set(wsStatus.status === "connected" ? {wsStatus, engineFailure: null} : {wsStatus}),
+  setWsStatus: (wsStatus) => set({wsStatus}),
 
   setTelemetry: (telemetry) => {
     const prevVn = get().telemetry.vnId;
-    set(telemetry.sessionId !== get().telemetry.sessionId ? {telemetry, engineFailure: null} : {telemetry});
+    set({telemetry});
     if (telemetry.vnId !== prevVn) {
       void get().loadHistory(200, telemetry.vnId);
     }

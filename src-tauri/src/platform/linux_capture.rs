@@ -102,7 +102,9 @@ async fn pump(
             .map_err(|_| "Sin señal de audio")?
             .map_err(|e| e.to_string())?;
         let samples = buf
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|p| i16::from_le_bytes([p[0], p[1]]))
             .collect();
         if tx.send((samples, label)).await.is_err() {
@@ -129,15 +131,49 @@ impl Capture for LinuxRuntime {
     async fn windows(&self) -> Result<Vec<Window>, String> {
         parse_windows(&output("hyprctl", &["clients", "-j"]).await?)
     }
+    async fn ocr_window(&self, target: &Target) -> Result<String, String> {
+        let w = select(&self.windows().await?, target, descendant).map_err(|_| "window")?;
+        if w.focus_history_id != Some(0) || w.visible == Some(false) {
+            return Err("focus".into());
+        }
+        Ok(w.id)
+    }
     async fn screenshot(&self, target: &Target) -> Result<DynamicImage, String> {
         let w = select(&self.windows().await?, target, descendant)?;
+        let mut w = w;
+        if let Some((top, bottom)) = target.ocr_band {
+            if w.focus_history_id != Some(0) || w.visible == Some(false) {
+                return Err("focus".into());
+            }
+            let [width, height] = w.size;
+            let y = height * top as i32 / 100;
+            w.at[1] += y;
+            w.size = [width, height * bottom as i32 / 100 - y];
+        }
         if w.visible == Some(false) {
             return Err("La ventana de la VN no está visible en Hyprland".into());
         }
         let geometry = format!("{},{} {}x{}", w.at[0], w.at[1], w.size[0], w.size[1]);
-        let png = output("grim", &["-g", &geometry, "-"]).await?;
+        // OCR consumes RGB directly. Avoid a PNG encode/decode on each scan.
+        let bytes = if target.ocr_band.is_some() {
+            output("grim", &["-t", "ppm", "-g", &geometry, "-"]).await?
+        } else {
+            output("grim", &["-l", "1", "-g", &geometry, "-"]).await?
+        };
+        if target.ocr_band.is_some() {
+            let focused: Window =
+                serde_json::from_slice(&output("hyprctl", &["activewindow", "-j"]).await?)
+                    .map_err(|_| "focus")?;
+            if focused.id != w.id {
+                return Err("focus".into());
+            }
+        }
         tokio::task::spawn_blocking(move || {
-            image::load_from_memory(&png).map_err(|e| e.to_string())
+            let mut img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+            if let Some(rgb) = img.as_mut_rgb8() {
+                super::overlay::clean_capture(rgb, w.at, w.size);
+            }
+            Ok(img)
         })
         .await
         .map_err(|e| e.to_string())?

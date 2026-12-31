@@ -175,12 +175,12 @@ export function useDictionary(lines: ReaderLine[]) {
       timer.current = window.setTimeout(
         async () => {
           try {
-            const matches = await dictionary.lookup(text, hit.start);
+            const { start, matches } = await dictionary.lookup(text, hit.start);
             if (pending.current !== hit) return;
             setError("");
             set(
               matches.length
-                ? { ...hit, matches, index: 0, pinned: false }
+                ? { ...hit, start, matches, index: 0, pinned: false }
                 : null,
             );
           } catch (e) {
@@ -371,7 +371,7 @@ function DictionaryPopup({
     return () => window.removeEventListener("resize", place);
   }, [result]);
   const known =
-    entry.knownState === "mastered" || entry.knownState === "mature";
+    entry.knownState === "mastered";
   const ignored = entry.knownState === "blacklisted";
   return (
     <div
@@ -380,7 +380,7 @@ function DictionaryPopup({
       role="dialog"
       aria-label={t("dict.dialogAria")}
       onMouseEnter={enter}
-      className="fixed z-50 max-h-[min(62vh,480px)] w-[min(370px,calc(100vw-16px))] overflow-y-auto rounded-2xl border border-amber-accent/30 bg-ink-900 p-4 text-xs text-washi-300 shadow-2xl shadow-black/70 [&_button]:rounded-md [&_button]:p-1.5 [&_button:hover]:bg-white/10"
+      className="fixed z-50 max-h-[min(62vh,480px)] w-[min(620px,calc(100vw-16px))] overflow-y-auto rounded-2xl border border-amber-accent/30 bg-ink-900 p-4 text-xs text-washi-300 shadow-2xl shadow-black/70 [&_button]:rounded-md [&_button]:p-1.5 [&_button:hover]:bg-white/10"
     >
       <div className="flex items-center gap-1">
         <button type="button" title={t("dict.prevEntry")} onClick={() => navigate(-1)}>
@@ -406,15 +406,20 @@ function DictionaryPopup({
           <X size={16} />
         </button>
       </div>
-      <div className="my-2 wrap-anywhere" lang="ja">
-        <strong className="mr-3 text-2xl text-washi-100">
-          {entry.expression}
+      <div className="mt-4 mb-2 wrap-anywhere" lang="ja">
+        <strong className="text-3xl leading-relaxed text-washi-100">
+          {entry.ruby?.length ? entry.ruby.map(([base, kana], i) =>
+            kana ? <ruby key={i}>{base}<rt className="text-center text-[13px] font-medium text-amber-soft">{kana}</rt></ruby> : base
+          ) : entry.expression}
         </strong>
-        <span className="text-base text-amber-soft">{entry.reading}</span>
+
       </div>
-      {entry.deinflectionChain.length > 0 && (
-        <p>
-          {entry.matchedText} · {entry.deinflectionChain.join(" ← ")}
+      {(entry.morphemes.length > 0 || entry.deinflectionChain.length > 0) && (
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span lang="ja" className="text-amber-soft">
+            {entry.morphemes.length ? entry.morphemes.join(" + ") : entry.matchedText}
+          </span>
+          {entry.deinflectionChain.join(" ← ")}
         </p>
       )}
       <div className="my-3 flex flex-wrap items-center gap-2">
@@ -424,6 +429,9 @@ function DictionaryPopup({
           {t(STATE_LABEL_KEYS[entry.knownState])}
         </span>
       </div>
+      {entry.contextCue && (
+        <p className="mb-2 text-amber-soft">{t("haruhi.cue")} <span lang="ja">{entry.contextCue}{entry.matchedText}</span></p>
+      )}
       <p className="text-washi-500">{entry.posTags.join(" · ")}</p>
       <ol
         key={result.key + result.start + "-" + result.index}

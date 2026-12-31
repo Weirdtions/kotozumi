@@ -1,4 +1,5 @@
-import { memo, useState, type MouseEvent } from "react";
+import { dictionary } from "../../lib/tauri";
+import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Check, Copy, Trash2 } from "lucide-react";
 
 import { useI18n } from "../../i18n";
@@ -6,6 +7,7 @@ import { formatTimeOfDay } from "../../lib/format";
 import type { ReaderLine } from "./useReaderStore";
 
 interface ReaderLineItemProps {
+  vocabularyVersion: number;
   line: ReaderLine;
   onHover: (
     event: MouseEvent<HTMLParagraphElement>,
@@ -22,6 +24,7 @@ interface ReaderLineItemProps {
 // Keep the text in one paragraph so DOM ranges remain valid across highlights.
 export const ReaderLineItem = memo(function ReaderLineItem({
   line,
+  vocabularyVersion,
   fontSize,
   lineHeight,
   fontFamily,
@@ -30,7 +33,42 @@ export const ReaderLineItem = memo(function ReaderLineItem({
   highlight,
 }: ReaderLineItemProps) {
   const { t } = useI18n();
-  const chars = highlight ? Array.from(line.content) : [];
+  const paragraph = useRef<HTMLParagraphElement>(null);
+  const [ranges, setRanges] = useState<[number, number][]>([]);
+  useEffect(() => {
+    const node = paragraph.current;
+    if (!node) return;
+    let active = true;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      observer.disconnect();
+      void dictionary.unknown(line.content).then(words => {
+        if (active) setRanges(words);
+      }).catch(() => { if (active) setRanges([]); });
+    });
+    observer.observe(node);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [line.content, vocabularyVersion]);
+
+  function renderText() {
+    if (!highlight && !ranges.length) return line.content;
+    const chars = Array.from(line.content);
+    const edges = new Set([0, chars.length, ...ranges.flat()]);
+    if (highlight) {
+      edges.add(highlight.start);
+      edges.add(highlight.start + highlight.length);
+    }
+    const sorted = [...edges].sort((a, b) => a - b);
+    return sorted.slice(0, -1).map((start, i) => {
+      const selected = highlight && start >= highlight.start && start < highlight.start + highlight.length;
+      const unknown = ranges.some(([a, b]) => start >= a && start < b);
+      const style = selected ? "rounded bg-amber-accent/20 text-amber-soft" : "";
+      return <span key={start} className={unknown ? style + " underline decoration-amber-400/70 underline-offset-4" : style}>{chars.slice(start, sorted[i + 1]).join("")}</span>;
+    });
+  }
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -78,6 +116,7 @@ export const ReaderLineItem = memo(function ReaderLineItem({
 
       {/* Main Japanese text block */}
       <p
+        ref={paragraph}
         onMouseMove={(e) => onHover(e, line.key, line.content)}
         className="kotozumi-line-text pr-10 break-words whitespace-pre-wrap text-washi-100 select-text"
         style={{
@@ -86,19 +125,7 @@ export const ReaderLineItem = memo(function ReaderLineItem({
           fontFamily,
         }}
       >
-        {highlight ? (
-          <>
-            {chars.slice(0, highlight.start).join("")}
-            <mark className="rounded bg-amber-accent/30 text-amber-soft">
-              {chars
-                .slice(highlight.start, highlight.start + highlight.length)
-                .join("")}
-            </mark>
-            {chars.slice(highlight.start + highlight.length).join("")}
-          </>
-        ) : (
-          line.content
-        )}
+        {renderText()}
       </p>
 
       {/* Subtle line metadata */}

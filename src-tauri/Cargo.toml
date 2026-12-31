@@ -6,7 +6,7 @@ repository = "https://github.com/Weirdtions/kotozumi"
 description = "Kotozumi (言積み) — Japanese visual novel library, launcher and reading tracker"
 authors = ["Kotozumi"]
 edition = "2021"
-rust-version = "1.82"
+rust-version = "1.92"
 
 [lib]
 name = "kotozumi_lib"
@@ -16,10 +16,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+sudachi = { git = "https://github.com/WorksApplications/sudachi.rs", rev = "5de0410b6edfd428fc510cc9763440772e9619d5" }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "api-31"] }
 sha2 = "0.10"
 tempfile = "3"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
-image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "pnm"] }
 base64 = "0.22"
 async-trait = "0.1"
 zip = { version = "2", default-features = false, features = ["deflate"] }
@@ -29,6 +31,9 @@ regex = "1"
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
+tauri-plugin-updater = "2.14.1"
+minisign-verify = "0.3"
+tauri-plugin-process = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time", "fs", "net"] }
 tokio-tungstenite = "0.26"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
@@ -54,7 +59,14 @@ strip = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
 wasapi = "0.28"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_Storage_Xps", "Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Storage_Xps", "Win32_System_Diagnostics_ToolHelp"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+
+# Keep full-screen OCR resizing responsive in desktop test builds.
+[profile.dev.package.image]
+opt-level = 3

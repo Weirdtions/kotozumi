@@ -14,16 +14,16 @@ env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
 jobs:
   publish-apt-repo:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
-      contents: write
-      pages: write
-    concurrency: kotozumi-apt
+      contents: read
     env:
       ENABLED: ${{ secrets.GPG_PRIVATE_KEY != '' }}
+    outputs:
+      ready: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - if: env.ENABLED != 'true'
-        run: echo 'APT skipped (GPG_PRIVATE_KEY secret is not configured).' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'APT skipped (GPG_PRIVATE_KEY missing).' >> "$GITHUB_STEP_SUMMARY"
       - if: env.ENABLED == 'true'
         uses: actions/checkout@v4
         with:
@@ -32,50 +32,123 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/published-release.sh apt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils gnupg
+          scripts/published-release.sh apt
       - if: env.ENABLED == 'true'
-        name: Prepare gh-pages branch and APT tools
+        env:
+          DEB: ${{ steps.release.outputs.asset }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          mkdir site
+          scripts/build-apt.sh "$DEB" site
+          cd site
+          sha256sum pool/main/*.deb > apt.sha256
+      - if: env.ENABLED == 'true'
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: apt
+          path: site/
+          overwrite: true
+          compression-level: 0
+          retention-days: 3
+
+  publish-pacman:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      ENABLED: ${{ secrets.GPG_PRIVATE_KEY != '' }}
+    outputs:
+      ready: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - if: env.ENABLED != 'true'
+        run: echo 'pacman skipped (GPG_PRIVATE_KEY missing).' >> "$GITHUB_STEP_SUMMARY"
+      - if: env.ENABLED == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: env.ENABLED == 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/published-release.sh pacman
+      - if: env.ENABLED == 'true'
+        name: Sign Arch package, run repo-add and sign databases
+        env:
+          PACKAGE: ${{ steps.release.outputs.asset }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          scripts/build-pacman-repo.sh "$PACKAGE" site
+          cd site
+          sha256sum arch/x86_64/*.pkg.tar.zst > pacman.sha256
+      - if: env.ENABLED == 'true'
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacman
+          path: site/
+          overwrite: true
+          compression-level: 0
+          retention-days: 3
+
+  gh-pages:
+    needs: [publish-apt-repo, publish-pacman]
+    if: >-
+      ${{ !cancelled() && (needs.publish-apt-repo.outputs.ready != '' || needs.publish-pacman.outputs.ready != '') }}
+    concurrency: kotozumi-pages
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: needs.publish-apt-repo.outputs.ready != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: apt
+          path: incoming/apt
+      - if: needs.publish-pacman.outputs.ready != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: pacman
+          path: incoming/pacman
+      - name: Combine successful channels and commit only signed repository metadata
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y dpkg-dev apt-utils gnupg
           gh auth setup-git
-          git init --initial-branch=gh-pages "$RUNNER_TEMP/pages"
-          cd "$RUNNER_TEMP/pages"
-          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          if git ls-remote --exit-code --heads origin gh-pages; then
-            git fetch --depth=1 origin gh-pages
-            git checkout -B gh-pages FETCH_HEAD
+          git init --initial-branch=gh-pages site
+          git -C site remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git -C site ls-remote --exit-code --heads origin gh-pages; then
+            git -C site fetch --depth=1 origin gh-pages
+            git -C site checkout -B gh-pages FETCH_HEAD
           else
             test "$?" -eq 2
           fi
-      - if: env.ENABLED == 'true'
-        name: Generate APT metadata and verify GPG signatures
-        env:
-          DEB: ${{ steps.release.outputs.deb }}
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: scripts/build-apt.sh "$DEB" "$RUNNER_TEMP/pages"
-      - if: env.ENABLED == 'true'
-        name: Push APT repository and trigger GitHub Pages build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.release.outputs.version }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/pages"
-          git add .nojekyll index.html kotozumi.gpg pool dists
+          scripts/assemble-pages.sh incoming site
+          cd site
+          git add -Af -- . ':!*.deb' ':!*.pkg.tar.zst'
           if ! git diff --cached --quiet; then
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "APT $VERSION"
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update signed package indexes"
             git push origin HEAD:gh-pages
           fi
-          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.source.branch' 2>/dev/null | grep -qx gh-pages; then
-            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
-          else
-            echo 'Signed APT repo pushed to gh-pages. Enable GitHub Pages from gh-pages / (root) and re-run this job.' >> "$GITHUB_STEP_SUMMARY"
-          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy
 
   publish-aur:
     runs-on: ubuntu-latest

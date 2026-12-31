@@ -111,6 +111,7 @@ pub async fn target(st: &AppState, vn: Option<i64>, cfg: &Settings) -> Target {
         pinned: st.recorder.pinned(vn),
         manual: cfg.window_title.clone(),
         fallback: cfg.fallback,
+        ocr_band: None,
     }
 }
 

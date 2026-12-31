@@ -44,6 +44,52 @@ pub async fn merge(pool: &SqlitePool, words: Vec<Word>, source: &str) -> AppResu
               instr('new young mature mastered blacklisted',excluded.state)>instr('new young mature mastered blacklisted',known_words.state))")
             .bind(source).bind(&now).bind(serde_json::to_string(&rows).map_err(invalid)?).execute(&mut *tx).await?.rows_affected();
     }
+    if source == "jiten" {
+        sqlx::query(
+            "INSERT INTO app_settings(key,value) VALUES('jiten.vocabulary.synced','1')
+            ON CONFLICT(key) DO UPDATE SET value='1',updated_at=CURRENT_TIMESTAMP",
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
     tx.commit().await?;
     Ok(count)
+}
+
+pub async fn unknown(
+    pool: &sqlx::SqlitePool,
+    text: &str,
+) -> crate::error::AppResult<Vec<(usize, usize)>> {
+    use super::morphology;
+    // Before the first successful sync, use local Anki/manual knowledge.
+    // The Reader labels this mode explicitly.
+    let Some(spans) = morphology::analyze(text).await else {
+        return Ok(vec![]);
+    };
+    let tokens: Vec<_> = spans
+        .iter()
+        .filter(|s| {
+            matches!(
+                s.pos.as_str(),
+                "動詞" | "名詞" | "形容詞" | "形状詞" | "副詞" | "感動詞" | "代名詞"
+            ) && !s.proper
+        })
+        .map(|s| (s.start, s.end, &s.lemma, &s.reading))
+        .collect();
+    // Require a Jiten entry. The absence of a frequency rank alone says
+    // nothing about whether the reader has learned a word.
+    Ok(sqlx::query_as::<_,(i64,i64)>("SELECT t.value->>0,t.value->>1 FROM json_each(?) t
+        WHERE EXISTS (SELECT 1 FROM jiten_frequencies f WHERE f.word=t.value->>2)
+        AND NOT EXISTS (SELECT 1 FROM known_words k WHERE k.lemma=t.value->>2 AND k.deleted_at IS NULL AND k.state!='new'
+        AND (k.reading='' OR k.reading=t.value->>3 OR NOT EXISTS(SELECT 1 FROM jiten_frequencies f WHERE f.word=k.lemma AND f.reading=t.value->>3)))")
+        .bind(serde_json::to_string(&tokens).map_err(invalid)?).fetch_all(pool).await?.into_iter().map(|(a,b)|(a as usize,b as usize)).collect())
+}
+
+pub async fn jiten_synced(pool: &SqlitePool) -> AppResult<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM app_settings WHERE key='jiten.vocabulary.synced')
+        OR EXISTS(SELECT 1 FROM known_words WHERE source='jiten' AND deleted_at IS NULL)",
+    )
+    .fetch_one(pool)
+    .await?)
 }

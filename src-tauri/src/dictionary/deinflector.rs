@@ -1,3 +1,4 @@
+//! Asakura (`asakura-seg`) supplements Sudachi.rs with rule-based deinflection.
 //! Reverse conjugation graph. Each edge specifies both the incoming and
 //! restored part of speech, so a godan ending cannot consume an ichidan stem.
 use std::{

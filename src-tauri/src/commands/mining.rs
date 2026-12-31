@@ -115,7 +115,11 @@ pub async fn mine_to_anki(
         .mine_lock
         .try_lock()
         .map_err(|_| invalid("Ya hay una tarjeta en curso"))?;
-    let s = mining_settings(state.clone());
+    let mut s = mining_settings(state.clone());
+    if request.text_only {
+        s.image = false;
+        s.audio = false;
+    }
     let prefs = super::dictionary::dictionary_preferences(state.clone()).await?;
     let anki = Anki::new(&prefs.url)?;
     let (vn, session, next) = if request.line_id > 0 {

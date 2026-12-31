@@ -1,4 +1,5 @@
 // The only bridge between React and the Rust backend.
+import { relaunch } from "@tauri-apps/plugin-process";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -270,8 +271,9 @@ export function coverSrc(
 }
 
 export const dictionary = {
+  unknown: (text: string) => call<[number, number][]>("unknown_ranges", { text }),
   lookup: (text: string, charOffset: number) =>
-    call<DictionaryMatch[]>("lookup_term", { text, charOffset }),
+    call<{ start: number; matches: DictionaryMatch[] }>("lookup_term", { text, charOffset }),
   mark: (lemma: string, reading: string, state: KnownState) =>
     call<void>("set_word_known_state", { lemma, reading, state }),
   status: () => call<DictionaryStatus>("dictionary_status"),
@@ -307,7 +309,38 @@ export const dictionary = {
   onWords: (cb: () => void) => listen("known-words-changed", cb),
 };
 
+export interface Suggestion {
+  lineId: number;
+  offset: number;
+  count: number;
+  example: string;
+  entry: DictionaryMatch;
+}
+
+export interface StudyReport {
+  lines: number;
+  names: { spelling: string; reading: string; count: number; example: string }[];
+  suggestions: Suggestion[];
+}
+
+export const haruhi = {
+  report: (vnId: number) => call<StudyReport>("haruhi_report", { vnId }),
+  save: (vnId: number, { lineId, offset, entry }: Suggestion) =>
+    call<void>("save_suggestion", { vnId, lineId, offset, expression: entry.expression, reading: entry.reading }),
+};
+
+export interface SavedExample {
+  key: string;
+  entry: DictionaryMatch;
+  offset: number;
+  text: string;
+  capturedAt: string;
+}
+
 export const mining = {
+  pending: () => call<SavedExample[]>("mining_queue"),
+  remove: (key: string) => call<void>("remove_example", { key }),
+  onQueue: (cb: () => void) => listen("mining-queue-changed", cb),
   settings: () => call<MiningSettings>("mining_settings"),
   save: (settings: MiningSettings) =>
     call<void>("save_mining_settings", { settings }),
@@ -319,6 +352,7 @@ export const mining = {
   preview: (settings: MiningSettings, lineId: number | null = null) =>
     call<MediaPreview>("preview_mine_media", { settings, lineId }),
   mine: (request: {
+    textOnly?: boolean;
     lineId: number;
     text: string;
     capturedAt: string;
@@ -340,35 +374,42 @@ export interface SteamGame {
   proton: string | null;
   steamRoot: string;
 }
-export interface EngineStatus { enabled: boolean; x64: boolean; x86: boolean; port: number }
-export const engine = {
-  setVn: (id: number, enabled: boolean) => call<void>("set_vn_auto_hook", { id, enabled }),
+export const games = {
   scan: () => call<SteamGame[]>("scan_steam"),
   detect: (path: string) => call<string>("detect_pe", { path }),
-  status: () => call<EngineStatus>("hooker_status"),
-  configure: (enabled: boolean, port: number) => call<void>("configure_hooker", { enabled, port }),
-  install: (arch: string) => call<void>("install_hooker", { arch }),
-  open: (arch: string) => call<void>("open_hooker_folder", { arch }),
-  restart: (id: number) => call<void>("restart_hooker", { id }),
-  progress: (fn: (value: [string, number]) => void) =>
-    listen<[string, number]>("hooker:install-progress", e => fn(e.payload)),
-  changed: (fn: () => void) => listen("hooker:changed", fn),
-  error: (fn: (msg: string) => void) => listen<string>("hooker:error", e => fn(e.payload)),
 };
 export function engineMessage(message: string) {
   const [reason] = message.split("\n");
   switch (reason) {
-    case "engineExited": case "engineSpawn": case "engineTimeout": case "engineCancelled":
-    case "protonMissing": case "steamMissing": case "steamTimeout": case "steamRunning":
-    case "engineBusy": case "engineFailed": case "noGame": case "portBusy":
+    case "steamMissing": case "steamTimeout": case "steamRunning":
       return translate(`engine.${reason}`);
     default: return message;
   }
 }
 
+export interface OcrOptions { key: "shift" | "control" | "alt" | "off"; enabled: boolean; top: number; bottom: number }
 export const expandLibrary = () => getCurrentWebviewWindow().maximize();
 export const dialogue = {
+  configure: (sessionId:number, options?: OcrOptions) =>
+    call<OcrOptions>("configure_auto_ocr", {sessionId, options: options ?? null}),
+  status: (cb: (payload:[number,string])=>void) =>
+    listen<[number,string]>("ocr-status", event => cb(event.payload)),
   read: (sessionId: number, top: number, bottom: number) =>
     call<string>("read_dialogue", { sessionId, top, bottom }),
   accept: (sessionId: number, text: string) => call<void>("accept_dialogue", { sessionId, text }),
+};
+
+export interface UpdateInfo {
+  channel: "deb" | "pacman" | "aur" | "appimage" | "windows" | "manual";
+  enabled: boolean;
+  version: string;
+}
+
+export const updates = {
+  info: () => call<UpdateInfo>("update_info"),
+  check: () => call<string | null>("check_update"),
+  install: async (version: string) => {
+    await call<void>("install_update", { version });
+    await relaunch();
+  },
 };

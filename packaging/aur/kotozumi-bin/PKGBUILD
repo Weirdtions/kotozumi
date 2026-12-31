@@ -5,13 +5,11 @@ pkgdesc='Japanese visual novel library, reading tracker and Anki integration (bi
 arch=('x86_64')
 url='https://github.com/Weirdtions/kotozumi'
 license=('MIT')
-depends=('cairo' 'desktop-file-utils' 'gdk-pixbuf2' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libsoup3' 'pango' 'webkit2gtk-4.1' 'dbus' 'libsecret')
+depends=('cairo' 'desktop-file-utils' 'gdk-pixbuf2' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libsoup3' 'pango' 'webkit2gtk-4.1' 'dbus' 'libsecret' 'tesseract' 'grim' 'gtk-layer-shell')
 optdepends=('wine: launch Windows visual novels'
             'umu-launcher: run games with Proton'
-            'grim: capture the visible game region on Hyprland'
             'pipewire: process audio recording'
             'libpulse: optional output monitor with parec'
-            'tesseract: read Japanese dialogue from the screen'
             'ffmpeg: encode Opus clips'
             'gnome-keyring: store the Jiten API key')
 provides=('kotozumi')

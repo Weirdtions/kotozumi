@@ -70,6 +70,9 @@ fn capture(t: &Target) -> Result<DynamicImage, String> {
     // The bitmap must be deselected before GetDIBits. Release every GDI
     // object before returning, including when PrintWindow fails.
     unsafe {
+        if t.ocr_band.is_some() && GetForegroundWindow() != handle {
+            return Err("focus".into());
+        }
         let mut r: RECT = std::mem::zeroed();
         if GetClientRect(handle, &mut r) == 0
             || !(1..=16384).contains(&r.right)
@@ -146,7 +149,9 @@ fn stream(pid: Option<u32>, channels: u16, tx: &Feed) -> Result<(), Box<dyn std:
             let mut bytes = vec![0u8; n as usize * channels as usize * 2];
             let (frames, _) = input.read_from_device(&mut bytes)?;
             let samples = bytes
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .take(frames as usize * channels as usize)
                 .map(|x| i16::from_le_bytes([x[0], x[1]]))
                 .collect();
@@ -175,11 +180,25 @@ impl Capture for WindowsRuntime {
             .await
             .map_err(|e| e.to_string())
     }
-    async fn screenshot(&self, target: &Target) -> Result<DynamicImage, String> {
+    async fn ocr_window(&self, target: &Target) -> Result<String, String> {
         let t = target.clone();
-        tokio::task::spawn_blocking(move || capture(&t))
+        tokio::task::spawn_blocking(move || resolve(&t).map(|w| w.id))
             .await
             .map_err(|e| e.to_string())?
+    }
+    async fn screenshot(&self, target: &Target) -> Result<DynamicImage, String> {
+        let t = target.clone();
+        tokio::task::spawn_blocking(move || {
+            let img = capture(&t)?;
+            if let Some((top, bottom)) = t.ocr_band {
+                let y = img.height() * top / 100;
+                Ok(img.crop_imm(0, y, img.width(), img.height() * bottom / 100 - y))
+            } else {
+                Ok(img)
+            }
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
     async fn record(
         &self,

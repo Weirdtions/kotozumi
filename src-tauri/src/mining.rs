@@ -99,6 +99,8 @@ impl Settings {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
+    #[serde(default)]
+    pub text_only: bool,
     pub line_id: i64,
     pub text: String,
     pub captured_at: DateTime<Utc>,

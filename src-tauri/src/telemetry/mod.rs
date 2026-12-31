@@ -1,3 +1,4 @@
+//! Kyon (`kyon-telemetry`) tracks reading activity and speed.
 //! Telemetry coordinator: bridges [`TelemetryEngine`], SQLite persistence and Tauri events.
 
 pub mod engine;

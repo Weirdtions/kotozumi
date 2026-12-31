@@ -1,0 +1,20 @@
+Kotozumi uses the following unmodified MeikiOCR ONNX model files by rtr46 (LGPL-3.0).
+The application embeds them at build time. To replace a model, put a compatible
+ONNX file under src-tauri/resources/meiki/ with the indicated name, then rebuild
+with pnpm tauri build --no-bundle. Source: https://github.com/weirdtions/kotozumi
+
+detect.onnx
+https://huggingface.co/rtr46/meiki.text.detect.v0/resolve/a9cffa4f60cbf72ddb87edf19c6f98a01cd042e6/meiki.text.detect.v0.1.960x544.onnx
+SHA256 40b6a016667745cae7d3055929ae3b8b1e7716aac795f5904cd3c2c7c3b8404b
+
+horizontal.onnx
+https://huggingface.co/rtr46/meiki.txt.recognition.v0/resolve/a28cf5874dc2438ebb1c86336be26bcec51e3375/meiki.text.rec.v0.960x32.onnx
+SHA256 3e96bc772fbee9717e536a6353032bb944c3382dd2f6960ef4890decda43b000
+
+vertical.onnx
+https://huggingface.co/rtr46/meiki.txt.recognition.v0/resolve/a28cf5874dc2438ebb1c86336be26bcec51e3375/meiki.text.rec.v0.vertical.32x480.onnx
+SHA256 2c2a83a23bc3b7e6c63962175f507ecc6c5e85cc174f17bdec37d9bbd0bf895a
+
+Inference uses Microsoft ONNX Runtime (MIT). See ONNXRuntime.txt.
+Model license terms are in LGPL-3.0.txt.
+Reference implementation: https://github.com/rtr46/meikiocr

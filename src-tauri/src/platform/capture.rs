@@ -25,6 +25,8 @@ pub struct Target {
     pub manual: String,
     pub pinned: Option<String>,
     pub fallback: bool,
+    /// Continuous capture requires foreground focus and only reads this vertical band.
+    pub ocr_band: Option<(u32, u32)>,
 }
 pub fn select(
     windows: &[Window],
@@ -69,6 +71,9 @@ pub fn select(
 pub type Feed = Sender<(Vec<i16>, &'static str)>;
 #[async_trait::async_trait]
 pub trait Capture: Send + Sync {
+    async fn ocr_window(&self, _target: &Target) -> Result<String, String> {
+        Err("window".into())
+    }
     async fn windows(&self) -> Result<Vec<Window>, String> {
         Err("No hay captura de ventanas disponible".into())
     }

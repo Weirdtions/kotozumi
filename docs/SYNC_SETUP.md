@@ -1,6 +1,6 @@
 # Multi-Device Sync & Backup Setup (`v1.1.0+`)
 
-Kotozumi uses a **local-first, offline-first** synchronization architecture. All data lives locally in SQLite (`kotozumi.db` in WAL mode), and every sync operation runs a pure deterministic merge engine (`src-tauri/src/sync/merge.rs`) before writing back to the remote target.
+Kagami (`kagami-sync`) is Kotozumi’s multi-device sync engine. It uses a **local-first, offline-first** synchronization architecture. All data lives locally in SQLite (`kotozumi.db` in WAL mode), and every sync operation runs a pure deterministic merge engine (`src-tauri/src/sync/merge.rs`) before writing back to the remote target.
 
 ---
 

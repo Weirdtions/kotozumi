@@ -2,16 +2,9 @@
 # Build the public tree in a separate checkout. No private key enters this tree.
 set -euo pipefail
 deb=$(realpath "$1")
+scripts=$(dirname "$(realpath "$0")")
 cd "$2"
-export GNUPGHOME
-GNUPGHOME=$(mktemp -d)
-trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT
-printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
-unset GPG_PRIVATE_KEY
-fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr" && !found {print $10; found=1}')
-test -n "$fingerprint"
-gpg --batch --export "$fingerprint" > kotozumi.gpg
-test -s kotozumi.gpg
+source "$scripts/repo-signing.sh"
 touch .nojekyll
 dist=dists/stable
 index=$dist/main/binary-amd64
@@ -29,10 +22,6 @@ apt-ftparchive -o APT::FTPArchive::Release::Origin=Kotozumi \
     -o APT::FTPArchive::Release::Components=main \
     release "$dist" > "$GNUPGHOME/Release"
 install -m644 "$GNUPGHOME/Release" "$dist/Release"
-sign() {
-    printf '%s\n' "${GPG_PASSPHRASE:-}" | gpg --batch --yes --pinentry-mode loopback \
-        --passphrase-fd 0 --local-user "$fingerprint" --digest-algo SHA256 "$@"
-}
 sign --output "$dist/InRelease" --clearsign "$dist/Release"
 sign --output "$dist/Release.gpg" -abs "$dist/Release"
 gpgv --keyring "$PWD/kotozumi.gpg" "$dist/InRelease"
@@ -45,5 +34,6 @@ cat > index.html <<HTML
 <pre>curl -fsSL https://weirdtions.github.io/kotozumi/kotozumi.gpg | sudo tee /usr/share/keyrings/kotozumi.gpg &gt;/dev/null
 echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/kotozumi.gpg] https://weirdtions.github.io/kotozumi stable main' | sudo tee /etc/apt/sources.list.d/kotozumi.list &gt;/dev/null
 sudo apt update &amp;&amp; sudo apt install kotozumi</pre>
+<p><a href="https://github.com/Weirdtions/kotozumi#arch-linux--cachyos">Arch Linux and CachyOS installation</a></p>
 <a href="https://github.com/Weirdtions/kotozumi">Project &amp; documentation</a></html>
 HTML

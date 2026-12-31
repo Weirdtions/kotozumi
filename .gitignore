@@ -33,3 +33,7 @@ pnpm-debug.log*
 /packaging/aur/kotozumi-bin/pkg/
 /packaging/aur/kotozumi-bin/*.deb
 *.pkg.tar.*
+
+# Local release signing keys
+*.key
+*.key.pem

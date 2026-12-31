@@ -8,8 +8,8 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 use crate::db::models::{AppSettings, TextLine};
 use crate::error::AppResult;
 use crate::events::{
-    OpenOnboardingEvent, TelemetrySnapshot, TexthookStatusEvent, OPEN_ONBOARDING,
-    SETTINGS_UPDATED, TELEMETRY_UPDATED,
+    OpenOnboardingEvent, TelemetrySnapshot, TexthookStatusEvent, OPEN_ONBOARDING, SETTINGS_UPDATED,
+    TELEMETRY_UPDATED,
 };
 use crate::state::AppState;
 use crate::texthook::normalize_ws_url;
@@ -18,14 +18,20 @@ pub const READER_WINDOW_LABEL: &str = "reader";
 pub const READER_WINDOW_TITLE: &str = "Kotozumi Reader";
 const DEFAULT_HISTORY_LIMIT: i64 = 200;
 
-/// Opens (or focuses) the secondary reader panel window and ensures the texthooker connects.
-pub(crate) async fn ensure_reader_window(app: &AppHandle, state: &AppState) -> AppResult<()> {
+/// Automatic opens must leave focus on the game for foreground capture.
+pub(crate) async fn ensure_reader_window(
+    app: &AppHandle,
+    state: &AppState,
+    focus: bool,
+) -> AppResult<()> {
     let settings = state.repo.get_settings().await?;
 
     if let Some(window) = app.get_webview_window(READER_WINDOW_LABEL) {
         let _ = window.unminimize();
         let _ = window.show();
-        let _ = window.set_focus();
+        if focus {
+            let _ = window.set_focus();
+        }
     } else {
         WebviewWindowBuilder::new(
             app,
@@ -33,14 +39,11 @@ pub(crate) async fn ensure_reader_window(app: &AppHandle, state: &AppState) -> A
             WebviewUrl::App("index.html?window=reader".into()),
         )
         .title(READER_WINDOW_TITLE)
+        .focused(focus)
         .inner_size(420.0, 900.0)
         .min_inner_size(320.0, 420.0)
         .always_on_top(settings.reader_always_on_top)
         .build()?;
-    }
-
-    if !state.texthook.is_active() {
-        let _ = state.texthook.connect(None)?;
     }
 
     Ok(())
@@ -48,7 +51,7 @@ pub(crate) async fn ensure_reader_window(app: &AppHandle, state: &AppState) -> A
 
 #[tauri::command]
 pub async fn open_reader_window(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
-    ensure_reader_window(&app, &state).await
+    ensure_reader_window(&app, &state, true).await
 }
 
 #[tauri::command]
@@ -109,7 +112,10 @@ pub async fn test_texthook_connection(url: String) -> TexthookProbeResult {
         Ok(Err(err)) => {
             let detail = err.to_string();
             let lower = detail.to_ascii_lowercase();
-            let status = if lower.contains("refused") || lower.contains("os error 111") || lower.contains("10061") {
+            let status = if lower.contains("refused")
+                || lower.contains("os error 111")
+                || lower.contains("10061")
+            {
                 "refused"
             } else {
                 "error"
@@ -216,7 +222,10 @@ pub async fn delete_text_line(
     line_id: i64,
 ) -> AppResult<TextLine> {
     let deleted = state.repo.delete_text_line(line_id).await?;
-    if let Some(snapshot) = state.telemetry.on_line_deleted(deleted.session_id, deleted.char_count) {
+    if let Some(snapshot) = state
+        .telemetry
+        .on_line_deleted(deleted.session_id, deleted.char_count)
+    {
         let _ = app.emit(TELEMETRY_UPDATED, snapshot);
     }
     Ok(deleted)

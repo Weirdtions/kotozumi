@@ -8,6 +8,9 @@ use super::{working_dir, LaunchSpec, PlatformError, PlatformInfo, PlatformRuntim
 pub struct WindowsRuntime;
 
 impl PlatformRuntime for WindowsRuntime {
+    fn installation(&self) -> super::Installation {
+        super::Installation::Windows
+    }
     fn steam_roots(&self) -> Vec<std::path::PathBuf> {
         let mut roots = vec![];
         if let Ok(out) = std::process::Command::new("reg.exe")
@@ -38,26 +41,6 @@ impl PlatformRuntime for WindowsRuntime {
             cmd.current_dir(dir);
         }
         Ok(cmd)
-    }
-}
-
-#[cfg(windows)]
-pub(super) fn request_close(pid: u32) {
-    use windows_sys::Win32::{
-        Foundation::{HWND, LPARAM},
-        UI::WindowsAndMessaging::*,
-    };
-    unsafe extern "system" fn close(hwnd: HWND, expected: LPARAM) -> i32 {
-        let mut owner = 0;
-        GetWindowThreadProcessId(hwnd, &mut owner);
-        if owner == expected as u32 {
-            PostMessageW(hwnd, WM_CLOSE, 0, 0);
-        }
-        1
-    }
-    // The child handle stays open while only its own windows receive WM_CLOSE.
-    unsafe {
-        EnumWindows(Some(close), pid as isize);
     }
 }
 

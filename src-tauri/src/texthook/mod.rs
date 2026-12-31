@@ -1,4 +1,4 @@
-//! WebSocket texthooker client (LunaTranslator / Textractor) with controlled exponential
+//! WebSocket texthooker client with controlled exponential
 //! backoff (`1s → 2s → 5s → 10s`), live URL switching and text deduplication.
 
 pub mod cleaner;
@@ -314,7 +314,7 @@ mod tests {
             ws.send(Message::Text("「こんにちは！」".into())).await.unwrap();
             // Immediate duplicate should be filtered out by the client.
             ws.send(Message::Text("「こんにちは！」".into())).await.unwrap();
-            // JSON envelope from LunaTranslator/extension.
+            // JSON envelope from an external extension.
             ws.send(Message::Text(r#"{"sentence":"今日も読書しよう。"}"#.into()))
                 .await
                 .unwrap();

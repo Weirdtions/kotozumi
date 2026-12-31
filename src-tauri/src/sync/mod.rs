@@ -1,3 +1,4 @@
+//! Kagami (`kagami-sync`) synchronizes portable profiles between devices.
 //! Multi-device synchronization engine and portable `.kotozumi.json` backup manager.
 
 pub mod folder;

@@ -82,7 +82,7 @@ impl SessionTracker {
 }
 
 pub struct AppState {
-    pub hooker: crate::hooker::HookerManager,
+    pub ocr: crate::commands::ocr::Controller,
     pub recorder: crate::audio::Recorder,
     pub mining: Mutex<crate::mining::Settings>,
     pub mine_lock: tokio::sync::Mutex<()>,
@@ -112,6 +112,7 @@ impl AppState {
         tokio::fs::create_dir_all(&paths.covers_dir).await?;
         tokio::fs::create_dir_all(&paths.backups_dir).await?;
         let pool = db::connect_with_backups(&paths.db_path, &paths.backups_dir).await?;
+        crate::dictionary::bundled::seed(&pool).await?;
         let repo = Repository::new(pool);
 
         let closed = repo.close_dangling_sessions().await?;
@@ -128,7 +129,7 @@ impl AppState {
         let telemetry = TelemetryCoordinator::new(settings.afk_timeout_secs);
 
         Ok(Self {
-            hooker: Default::default(),
+            ocr: Default::default(),
             recorder: Default::default(),
             mining: Mutex::new(repo.mining_settings().await?),
             mine_lock: Default::default(),

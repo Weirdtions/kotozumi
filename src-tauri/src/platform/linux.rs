@@ -84,6 +84,26 @@ fn discover_proton_builds() -> Vec<PathBuf> {
 }
 
 impl PlatformRuntime for LinuxRuntime {
+    fn installation(&self) -> super::Installation {
+        let exe = std::env::current_exe().unwrap_or_default();
+        let owner = |tool: &str, flag: &str| {
+            std::process::Command::new(tool)
+                .arg(flag)
+                .arg(&exe)
+                .output()
+                .ok()
+                .filter(|out| out.status.success())
+                .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        };
+        // AUR and our Arch repo repackage the Debian binary, retaining its
+        // embedded Deb marker. An installed file's actual owner takes precedence.
+        classify(
+            tauri::utils::platform::bundle_type(),
+            owner("/usr/bin/pacman", "-Qoq").as_deref(),
+            owner("/usr/bin/dpkg-query", "-S").is_some(),
+            std::env::var_os("APPIMAGE").is_some_and(|p| Path::new(&p).is_file()),
+        )
+    }
     fn steam_roots(&self) -> Vec<PathBuf> {
         let Some(home) = std::env::var_os("HOME") else {
             return vec![];
@@ -272,4 +292,47 @@ mod tests {
             RunnerKind::Proton
         );
     }
+}
+
+fn classify(
+    bundle: Option<tauri::utils::config::BundleType>,
+    pacman: Option<&str>,
+    dpkg: bool,
+    appimage: bool,
+) -> super::Installation {
+    use super::Installation as I;
+    use tauri::utils::config::BundleType as B;
+    if let Some(name) = pacman {
+        return if name == "kotozumi-bin" {
+            I::Aur
+        } else {
+            I::Pacman
+        };
+    }
+    if dpkg {
+        return I::Deb;
+    }
+    match bundle {
+        Some(B::Deb) => I::Deb,
+        Some(B::Pacman) => I::Pacman,
+        Some(B::AppImage) if appimage => I::AppImage,
+        _ => I::Manual,
+    }
+}
+#[test]
+fn package_owner_precedes_bundle_or_inherited_environment() {
+    use super::Installation as I;
+    use tauri::utils::config::BundleType as B;
+    assert_eq!(
+        classify(Some(B::Deb), Some("kotozumi"), false, true),
+        I::Pacman
+    );
+    assert_eq!(
+        classify(Some(B::Deb), Some("kotozumi-bin"), false, false),
+        I::Aur
+    );
+    assert_eq!(classify(None, None, true, true), I::Deb);
+    assert_eq!(classify(Some(B::Deb), None, false, false), I::Deb);
+    assert_eq!(classify(Some(B::AppImage), None, false, true), I::AppImage);
+    assert_eq!(classify(None, None, false, true), I::Manual);
 }

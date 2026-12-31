@@ -1,3 +1,7 @@
+//! Tsukasa (`tsukasa-dict`) provides offline lookup and furigana using Asakura for morphology.
+pub mod morphology;
+pub mod ruby;
+pub mod bundled;
 pub mod deinflector;
 pub mod importer;
 pub mod lookup;

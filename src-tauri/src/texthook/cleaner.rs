@@ -16,7 +16,7 @@ pub struct CleanedLine {
 }
 
 /// Extracts text from either a plain string or a JSON wrapper used by texthookers
-/// (LunaTranslator, Textractor WebSocket extensions, Agent, etc.).
+/// (Textractor WebSocket extensions, Agent, etc.).
 ///
 /// Non-text JSON control frames (e.g. `{"type":"ping"}`) yield `None`.
 pub fn extract_text(raw: &str) -> Option<String> {

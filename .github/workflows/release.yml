@@ -8,6 +8,8 @@ permissions:
 concurrency:
   group: kotozumi-drafts
   cancel-in-progress: false
+env:
+  TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
 jobs:
   draft:
     runs-on: ubuntu-22.04
@@ -18,6 +20,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Require signing credentials before creating a draft
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          test "$HAS_KEY" = true && test -n "$TAURI_UPDATER_PUBLIC_KEY" || {
+            echo "::error::Configure TAURI_SIGNING_PRIVATE_KEY and TAURI_UPDATER_PUBLIC_KEY"; exit 1;
+          }
       - id: release
         name: Validate version and reserve a single draft release
         env:
@@ -67,6 +76,10 @@ jobs:
       - run: pnpm tsc --noEmit
       - run: cargo test
         working-directory: src-tauri
+      - name: Embed the public key in release builds only
+        shell: bash
+        run: |
+          node -e 'const fs=require("fs"), p="src-tauri/tauri.conf.json", c=JSON.parse(fs.readFileSync(p)); c.plugins.updater.pubkey=process.env.TAURI_UPDATER_PUBLIC_KEY.trim(); fs.writeFileSync(p, JSON.stringify(c))'
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -78,19 +91,64 @@ jobs:
           args: ${{ matrix.args }}
   verify:
     needs: [draft, bundle]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    env:
+      ID: ${{ needs.draft.outputs.id }}
+      TAG: ${{ needs.draft.outputs.tag }}
     steps:
-      - name: Verify all four installers are attached to the draft release
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.31.0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+          pnpm install --frozen-lockfile
+      - name: Download and validate all installers from the same draft
         env:
           GH_TOKEN: ${{ github.token }}
-          ID: ${{ needs.draft.outputs.id }}
-          TAG: ${{ needs.draft.outputs.tag }}
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/releases/$ID" > draft.json
-          jq -e '.draft' draft.json
+          jq -e --arg tag "$TAG" '.draft and .tag_name == $tag' draft.json
+          mkdir assets
           for suffix in amd64.deb amd64.AppImage x64-setup.exe x64_en-US.msi; do
-            jq -e --arg name "Kotozumi_${TAG#v}_$suffix" \
-              'any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)' draft.json
+            name="Kotozumi_${TAG#v}_$suffix"
+            asset=$(jq -er --arg n "$name" '.assets[]|select(.name==$n and .state=="uploaded" and .size>0)|.id' draft.json)
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "assets/$name"
+            test -s "assets/$name"
+            jq -e --arg n "$name" --arg sha "sha256:$(sha256sum "assets/$name" | cut -d' ' -f1)" \
+              'any(.assets[]; .name==$n and .digest==$sha)' draft.json
           done
-          echo "Review [draft $TAG]($(jq -r .html_url draft.json)) before publishing." >> "$GITHUB_STEP_SUMMARY"
+          test "$(dpkg-deb -f "assets/Kotozumi_${TAG#v}_amd64.deb" Version)" = "${TAG#v}"
+      - name: Prepare Arch package before publication
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src archlinux:base bash -euc '
+            pacman -Syu --noconfirm --needed base-devel
+            useradd -m builder
+            chown builder assets
+            runuser -u builder -- scripts/build-pacman.sh "assets/Kotozumi_$1_amd64.deb" "$1"
+            chown --reference=. assets
+          ' bash "${TAG#v}"
+      - name: Sign version-bound installers and latest.json and verify against the embedded key
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: scripts/sign-update.sh "${TAG#v}" assets
+      - name: Publish verified metadata and Arch package to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" assets/*.sig assets/latest.json assets/*.pkg.tar.zst --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID" > final.json
+          for file in assets/*; do
+            jq -e --arg n "$(basename "$file")" --arg sha "sha256:$(sha256sum "$file" | cut -d' ' -f1)" \
+              '.draft and any(.assets[]; .name==$n and .state=="uploaded" and .digest==$sha)' final.json
+          done
+          echo "Review [draft $TAG]($(jq -r .html_url final.json)) before publishing." >> "$GITHUB_STEP_SUMMARY"

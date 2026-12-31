@@ -1,4 +1,3 @@
-import { TextEngine } from "../../components/TextEngine";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   BookOpenCheck,
@@ -27,6 +26,7 @@ import { useLibraryStore } from "../../store/useLibraryStore";
 import type { TexthookProbeResult } from "../../types/models";
 import { DictionarySettings } from "./DictionarySettings";
 import { SyncSettings } from "./SyncSettings";
+import { UpdateSettings } from "./UpdateSettings";
 
 interface SettingsViewProps {
   onOpenOnboarding: () => void;
@@ -292,6 +292,7 @@ export function SettingsView({ onOpenOnboarding }: SettingsViewProps) {
 
           {/* 1. Account, Sync & Portable Backups (v1.1.0) */}
           <SyncSettings />
+          <UpdateSettings />
 
           {/* 2. Jiten API Key & Sync */}
           <section className="rounded-2xl border border-white/[0.07] bg-ink-850/90 p-5">
@@ -479,8 +480,9 @@ export function SettingsView({ onOpenOnboarding }: SettingsViewProps) {
               </button>
             </div>
 
-            <TextEngine mode="settings" />
+            <p className="mt-3 text-xs leading-relaxed text-washi-300">{t("ocr.requirements")}</p>
             <form onSubmit={handleSaveReader} className="mt-4 space-y-4">
+              <details><summary className="cursor-pointer text-sm text-washi-300">{t("engine.advanced")}</summary>
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-washi-300">
                   {t("settings.reader.wsUrl")}
@@ -494,7 +496,7 @@ export function SettingsView({ onOpenOnboarding }: SettingsViewProps) {
                       setReaderError(null);
                       setWsProbeResult(null);
                     }}
-                    placeholder="ws://127.0.0.1:2333/api/ws/text/origin"
+                    placeholder="ws://127.0.0.1:2333"
                     className="min-w-[220px] flex-1 rounded-xl border border-white/10 bg-ink-900 px-3 py-2 font-mono text-xs text-washi-100 placeholder-washi-500 outline-none focus:border-amber-accent/60"
                   />
                   <button
@@ -556,6 +558,7 @@ export function SettingsView({ onOpenOnboarding }: SettingsViewProps) {
                 )}
                 <p className="text-[11px] text-washi-500">{t("settings.reader.wsUrlHint")}</p>
               </div>
+              </details>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">

@@ -1,0 +1,10 @@
+Kotozumi uses Sudachi.rs v0.7.0 by Works Applications Co., Ltd.
+https://github.com/WorksApplications/sudachi.rs/tree/5de0410b6edfd428fc510cc9763440772e9619d5
+
+SudachiDict Core 20261015 by Works Applications Co., Ltd.
+https://pypi.org/project/SudachiDict-core/20261015/
+https://github.com/WorksApplications/SudachiDict
+The unmodified system.dic from the wheel is repackaged as core.zip.
+SHA-256 (system.dic): e815659f6ad6f6118725103d47d317d660276ff3a15f668f8fc123ec3c4e6646
+
+See LICENSE-2.0.txt and LEGAL.txt for license terms and upstream notices.

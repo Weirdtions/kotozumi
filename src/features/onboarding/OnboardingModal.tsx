@@ -1,37 +1,29 @@
-import { TextEngine } from "../../components/TextEngine";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Check,
   CheckCircle2,
   Cloud,
-  Copy,
   Download,
   Gamepad2,
   HardDrive,
   KeyRound,
   Layers,
   Loader2,
-  PlugZap,
-  Radio,
+  ScanText,
   Sparkles,
   Upload,
-  Wifi,
   X,
-  XCircle,
 } from "lucide-react";
 
 import { DarkSelect } from "../../components/DarkSelect";
 import { useI18n } from "../../i18n";
-import { api, dictionary, engine, mining, toAppError } from "../../lib/tauri";
-import { detectWsPreset, WS_PRESETS, type WsPresetId } from "../../lib/wsPresets";
+import { dictionary, mining, toAppError } from "../../lib/tauri";
 import { useLibraryStore } from "../../store/useLibraryStore";
 import type {
   DictionaryStatus,
   MiningSettings,
-  TexthookProbeResult,
 } from "../../types/models";
 import { useDictionary } from "../reader/DictionaryPopup";
 import type { ReaderLine } from "../reader/useReaderStore";
@@ -46,22 +38,8 @@ interface OnboardingModalProps {
   onClose: () => void;
 }
 
-const LINUX_COMMANDS = [
-  {
-    id: "protontricks",
-    labelKey: "onboarding.step2.cmdProtontricks" as const,
-    cmd: "protontricks-launch --appid <STEAM_APPID> /path/to/LunaTranslator.exe",
-  },
-  {
-    id: "wine",
-    labelKey: "onboarding.step2.cmdWine" as const,
-    cmd: 'WINEPREFIX="$HOME/.wine-vn" LANG=ja_JP.UTF-8 wine /path/to/LunaTranslator.exe',
-  },
-];
-
 export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingModalProps) {
   const { t } = useI18n();
-  const platform = useLibraryStore((s) => s.platform);
   const settings = useLibraryStore((s) => s.settings);
   const keyStatus = useLibraryStore((s) => s.keyStatus);
   const saveSettings = useLibraryStore((s) => s.saveSettings);
@@ -69,18 +47,6 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
 
   const [step, setStep] = useState(initialStep);
   const [finishing, setFinishing] = useState(false);
-
-  // Step 2: Texthooker OS tab, presets & live probe
-  const [osTab, setOsTab] = useState<"linux" | "windows">(
-    platform?.usesCompatLayer ? "linux" : "windows",
-  );
-  const [wsUrl, setWsUrl] = useState(settings.texthookWsUrl);
-  const [wsPreset, setWsPreset] = useState<WsPresetId>(() =>
-    detectWsPreset(settings.texthookWsUrl),
-  );
-  const [probeBusy, setProbeBusy] = useState(false);
-  const [probeResult, setProbeResult] = useState<TexthookProbeResult | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Step 3: Dictionary, Jiten & live Shift+Hover sandbox
   const [dictStatus, setDictStatus] = useState<DictionaryStatus | null>(null);
@@ -122,10 +88,6 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
   useEffect(() => {
     if (!open) return;
     setStep(Math.min(TOTAL_STEPS, Math.max(1, initialStep)));
-    setOsTab(platform?.usesCompatLayer ? "linux" : "windows");
-    setWsUrl(settings.texthookWsUrl);
-    setWsPreset(detectWsPreset(settings.texthookWsUrl));
-    setProbeResult(null);
     setAnkiSaved(false);
     void dictionary.status().then(setDictStatus).catch(() => {});
     void dictionary
@@ -135,12 +97,8 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
       })
       .catch(() => {});
     void mining.settings().then(setMiningCfg).catch(() => {});
-  }, [open, initialStep, platform?.usesCompatLayer]);
+  }, [open, initialStep]);
 
-  useEffect(() => {
-    setWsUrl(settings.texthookWsUrl);
-    setWsPreset(detectWsPreset(settings.texthookWsUrl));
-  }, [settings.texthookWsUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -163,10 +121,8 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
   const completeAndClose = async () => {
     setFinishing(true);
     try {
-      const cleanUrl = wsUrl.trim() || settings.texthookWsUrl;
       await saveSettings({
         ...settings,
-        texthookWsUrl: cleanUrl.startsWith("ws://") ? cleanUrl : settings.texthookWsUrl,
         onboardingCompleted: true,
         onboardingVersion: CURRENT_ONBOARDING_VERSION,
       });
@@ -175,48 +131,6 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
     } finally {
       setFinishing(false);
       onClose();
-    }
-  };
-
-  const handleSelectPreset = async (presetId: WsPresetId) => {
-    // Picking an external preset opts out of the managed service on the next launch.
-    const current = await engine.status();
-    if (current.enabled) await engine.configure(false, current.port);
-    setWsPreset(presetId);
-    setProbeResult(null);
-    if (presetId === "custom") return;
-    const found = WS_PRESETS.find((p) => p.id === presetId);
-    if (!found) return;
-    setWsUrl(found.url);
-    try {
-      await saveSettings({ ...settings, texthookWsUrl: found.url });
-    } catch {
-      // Non-fatal
-    }
-  };
-
-  const handleProbeConnection = async () => {
-    const targetUrl = wsUrl.trim();
-    setProbeBusy(true);
-    setProbeResult(null);
-    try {
-      if (targetUrl.startsWith("ws://") && targetUrl !== settings.texthookWsUrl) {
-        await saveSettings({ ...settings, texthookWsUrl: targetUrl }).catch(() => {});
-      }
-      const res = await api.testTexthookConnection(targetUrl);
-      setProbeResult(res);
-    } finally {
-      setProbeBusy(false);
-    }
-  };
-
-  const copyCommand = async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1800);
-    } catch {
-      // Clipboard unavailable.
     }
   };
 
@@ -422,7 +336,7 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
                       accent: "text-amber-soft bg-amber-accent/15 border-amber-accent/30",
                     },
                     {
-                      icon: Radio,
+                      icon: ScanText,
                       title: t("onboarding.step1.nodeHook"),
                       sub: t("onboarding.step1.nodeHookSub"),
                       accent: "text-teal-300 bg-teal-500/15 border-teal-500/30",
@@ -464,7 +378,7 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
 
                 <div className="rounded-2xl border border-white/[0.08] bg-ink-900/70 p-4 space-y-2.5">
                   <div className="flex items-center gap-2 text-xs font-semibold text-amber-soft">
-                    <Wifi className="h-4 w-4" />
+                    <ScanText className="h-4 w-4" />
                     <span>{t("onboarding.step1.wsTitle")}</span>
                   </div>
                   <p className="text-xs leading-relaxed text-washi-300">
@@ -477,216 +391,17 @@ export function OnboardingModal({ open, initialStep = 1, onClose }: OnboardingMo
               </div>
             )}
 
-            {/* STEP 2 — Texthooker setup (Linux/Windows tabs + presets + live test) */}
             {step === 2 && (
-              <div className="space-y-4">
-                <TextEngine mode="guide" />
-                <details className="space-y-4">
-                  <summary className="cursor-pointer py-2 text-xs text-washi-300 hover:text-amber-soft">{t("engine.advanced")}</summary>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-washi-300">{t("onboarding.step2.subtitle")}</p>
-                  <div className="inline-flex rounded-xl border border-white/10 bg-ink-900 p-1">
-                    {(["linux", "windows"] as const).map((tab) => (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => setOsTab(tab)}
-                        className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                          osTab === tab
-                            ? "bg-amber-accent font-semibold text-ink-950"
-                            : "text-washi-300 hover:text-washi-100"
-                        }`}
-                      >
-                        {tab === "linux"
-                          ? t("onboarding.step2.tabLinux")
-                          : t("onboarding.step2.tabWindows")}
-                      </button>
-                    ))}
-                  </div>
+              <div className="space-y-4 text-sm leading-relaxed">
+                <p>{t("ocr.setup")}</p>
+                <div className="rounded-xl border border-white/10 bg-ink-950 px-3 py-8 text-center">
+                  <div className="rounded-lg border border-amber-accent/70 bg-amber-accent/10 p-3 text-lg" lang="ja">おはよう。もう朝だよ。</div>
+                  <span className="text-xs text-amber-soft">{t("ocr.whole")}</span>
                 </div>
-
-                {/* LunaTranslator vs Textractor cards */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-amber-accent/35 bg-amber-accent/[0.06] p-3.5">
-                    <p className="text-xs font-semibold text-amber-soft">
-                      {t("onboarding.step2.recTitle")}
-                    </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-washi-300">
-                      {t("onboarding.step2.recDesc")}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-white/[0.08] bg-ink-900/70 p-3.5">
-                    <p className="text-xs font-semibold text-washi-100">
-                      {t("onboarding.step2.altTitle")}
-                    </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-washi-400">
-                      {t("onboarding.step2.altDesc")}
-                    </p>
-                  </div>
-                </div>
-
-                {/* OS-specific instructions */}
-                {osTab === "linux" ? (
-                  <div className="space-y-3 rounded-xl border border-teal-500/25 bg-teal-950/20 p-4">
-                    <div>
-                      <p className="text-xs font-semibold text-teal-300">
-                        {t("onboarding.step2.linuxRuleTitle")}
-                      </p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-washi-300">
-                        {t("onboarding.step2.linuxRuleDesc")}
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      {LINUX_COMMANDS.map((item) => (
-                        <div
-                          key={item.id}
-                          className="rounded-lg border border-white/[0.08] bg-ink-950/85 px-3 py-2"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-medium text-washi-400">
-                              {t(item.labelKey)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => void copyCommand(item.id, item.cmd)}
-                              className="flex items-center gap-1 rounded px-2 py-0.5 text-[10px] text-washi-300 hover:bg-white/10 hover:text-washi-100"
-                            >
-                              {copiedId === item.id ? (
-                                <>
-                                  <Check className="h-3 w-3 text-emerald-400" />
-                                  <span className="text-emerald-300">{t("common.copied")}</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" />
-                                  <span>{t("common.copy")}</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                          <code className="mt-1 block overflow-x-auto font-mono text-[11px] text-amber-soft/95">
-                            {item.cmd}
-                          </code>
-                        </div>
-                      ))}
-
-                      <div className="rounded-lg border border-white/[0.08] bg-ink-950/75 px-3 py-2">
-                        <span className="text-[10px] font-medium text-washi-400">
-                          {t("onboarding.step2.cmdLutris")}
-                        </span>
-                        <p className="mt-0.5 text-[11px] text-washi-300">
-                          {t("onboarding.step2.cmdLutrisBody")}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-white/[0.08] bg-ink-900/70 p-4 text-xs leading-relaxed text-washi-300">
-                    {t("onboarding.step2.winSteps")}
-                  </div>
-                )}
-
-                {/* WebSocket preset selector + live probe */}
-                <div className="space-y-3 rounded-xl border border-white/[0.08] bg-ink-900/70 p-4">
-                  <p className="text-xs font-semibold text-washi-100">
-                    {t("onboarding.step2.presetTitle")}
-                  </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {WS_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => void handleSelectPreset(preset.id)}
-                        className={`rounded-xl border px-3 py-2 text-left transition-colors ${
-                          wsPreset === preset.id
-                            ? "border-amber-accent/60 bg-amber-accent/12 text-amber-soft"
-                            : "border-white/10 bg-ink-950/70 text-washi-300 hover:border-white/20"
-                        }`}
-                      >
-                        <p className="text-xs font-medium">{t(preset.labelKey)}</p>
-                        <p className="mt-0.5 truncate font-mono text-[10px] opacity-80">
-                          {preset.url}
-                        </p>
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => void handleSelectPreset("custom")}
-                      className={`rounded-xl border px-3 py-2 text-left transition-colors ${
-                        wsPreset === "custom"
-                          ? "border-amber-accent/60 bg-amber-accent/12 text-amber-soft"
-                          : "border-white/10 bg-ink-950/70 text-washi-300 hover:border-white/20"
-                      }`}
-                    >
-                      <p className="text-xs font-medium">{t("wsPreset.custom")}</p>
-                      <p className="mt-0.5 truncate font-mono text-[10px] opacity-75">
-                        {wsPreset === "custom" ? wsUrl : "ws://127.0.0.1:…"}
-                      </p>
-                    </button>
-                  </div>
-
-                  {wsPreset === "custom" && (
-                    <input
-                      type="text"
-                      value={wsUrl}
-                      onChange={(e) => {
-                        setWsUrl(e.target.value);
-                        setProbeResult(null);
-                      }}
-                      placeholder={t("onboarding.step2.customUrlPlaceholder")}
-                      className="w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2 font-mono text-xs text-washi-100 placeholder-washi-500 outline-none focus:border-amber-accent/60"
-                    />
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      disabled={probeBusy}
-                      onClick={() => void handleProbeConnection()}
-                      className="flex items-center gap-1.5 rounded-xl bg-amber-accent px-4 py-2 text-xs font-semibold text-ink-950 transition-colors hover:bg-amber-soft disabled:opacity-50"
-                    >
-                      {probeBusy ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <PlugZap className="h-3.5 w-3.5" />
-                      )}
-                      <span>{probeBusy ? t("wsProbe.testing") : t("wsProbe.testNow")}</span>
-                    </button>
-
-                    {probeResult && (
-                      <div
-                        className={`flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
-                          probeResult.status === "connected"
-                            ? "border-emerald-500/35 bg-emerald-950/45 text-emerald-300"
-                            : "border-amber-500/30 bg-amber-950/30 text-amber-200"
-                        }`}
-                      >
-                        {probeResult.status === "connected" ? (
-                          <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        ) : (
-                          <XCircle className="h-4 w-4 shrink-0 text-amber-soft" />
-                        )}
-                        <span>
-                          {probeResult.status === "connected" &&
-                            t("wsProbe.connected", { url: probeResult.url })}
-                          {probeResult.status === "refused" &&
-                            t("wsProbe.refused", { url: probeResult.url })}
-                          {probeResult.status === "timeout" &&
-                            t("wsProbe.timeout", { url: probeResult.url })}
-                          {probeResult.status === "invalidUrl" && t("wsProbe.invalidUrl")}
-                          {probeResult.status === "error" &&
-                            t("wsProbe.error", { url: probeResult.url })}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                </details>
+                <p>{t("ocr.help")}</p>
+                <p className="text-xs text-washi-300">{t("ocr.requirements")}</p>
               </div>
             )}
-
-            {/* STEP 3 — Dictionary, Jiten & interactive Shift+Hover sandbox */}
             {step === 3 && (
               <div className="space-y-4">
                 <p className="text-xs text-washi-300">{t("onboarding.step3.subtitle")}</p>

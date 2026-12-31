@@ -112,7 +112,11 @@ export function DictionarySettings() {
           <BookOpen size={18} className="text-amber-soft" />
           {t("settings.dict.title")}
         </h2>
+        <p className="text-xs leading-relaxed text-washi-300">{t("settings.dict.engines")}</p>
         {status && !status.sources.length && <p>{t("settings.dict.emptyDesc")}</p>}
+        {status?.sources.some(([title]) => title === "JMdict (EN) · EDRDG") && (
+          <p className="break-words text-xs text-washi-400">JMdict © Electronic Dictionary Research and Development Group · jmdict-simplified → Kotozumi SQLite · CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/ · https://www.edrdg.org/edrdg/licence.html</p>
+        )}
         {status?.sources.map(([title, n, date]) => (
           <div key={title} className="flex flex-wrap justify-between gap-2">
             <strong className="text-washi-100">{title}</strong>

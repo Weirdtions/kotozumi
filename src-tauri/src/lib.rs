@@ -4,20 +4,20 @@
 //! * `db`           — SQLite (WAL) pool, migrations, repository & stats queries
 //! * `integrations` — Jiten API, AnkiConnect, OS keyring and cover cache
 //! * `dictionary` — Yomitan import, offline lookup and vocabulary state
-//! * `texthook`     — WebSocket client (LunaTranslator/Textractor), cleaner & deduplication
+//! * `texthook`     — WebSocket client, cleaner & deduplication
 //! * `telemetry`    — AFK-aware reading timer, live CPM/CPH and session binding
 //! * `platform`     — `PlatformRuntime` (Wine/Proton on Linux, native on Windows)
 //! * `sync`         — deterministic multi-device sync (GitHub Gist + Folder) & portable backups
 //! * `commands`     — thin Tauri command handlers per domain
 
-pub mod games;
-pub mod hooker;
 pub mod audio;
 pub mod commands;
 pub mod db;
 pub mod dictionary;
 pub mod error;
 pub mod events;
+pub mod games;
+mod haruhi;
 pub mod integrations;
 pub mod mining;
 pub mod platform;
@@ -48,9 +48,13 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
+            dictionary::morphology::prepare(data_dir.join("runtime/sudachi"));
             let state = tauri::async_runtime::block_on(AppState::initialize(data_dir))?;
+            app.manage(commands::updates::Updates::new(state.platform.installation()));
             tracing::info!(db = %state.paths.db_path.display(), "Kotozumi initialised");
 
             // Wire texthooker WebSocket signals → Tauri events & sequential non-blocking DB ingestion.
@@ -71,9 +75,14 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 while let Some((line, captured_at)) = line_rx.recv().await {
                     let st = ingest_handle.state::<AppState>();
-                    if let Err(err) = st.telemetry
+                    if st.ocr.active(st.telemetry.snapshot().session_id) {
+                        continue;
+                    }
+                    if let Err(err) = st
+                        .telemetry
                         .ingest_line(&st.repo, &ingest_handle, line, captured_at, None)
-                        .await {
+                        .await
+                    {
                         tracing::error!(%err, "failed to persist hooked text line");
                     }
                 }
@@ -91,9 +100,15 @@ pub fn run() {
             });
 
             app.manage(state);
+            tauri::async_runtime::spawn(commands::ocr::supervise(app.handle().clone()));
             tauri::async_runtime::spawn(audio::supervise(app.handle().clone()));
             commands::sync::trigger_auto_sync_background(app.handle().clone());
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "reader" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.state::<AppState>().ocr.stop();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::library::list_vns,
@@ -107,14 +122,8 @@ pub fn run() {
             commands::jiten::jiten_search,
             commands::jiten::refresh_vn_metadata,
             commands::jiten::refresh_library_metadata,
-            hooker::hooker_status,
-            hooker::install_hooker,
-            hooker::configure_hooker,
-            hooker::set_vn_auto_hook,
-            hooker::open_hooker_folder,
-            hooker::restart_hooker,
-            hooker::scan_steam,
-            hooker::detect_pe,
+            commands::games::scan_steam,
+            commands::games::detect_pe,
             commands::launcher::launch_vn,
             commands::launcher::get_running_vns,
             commands::reader::open_reader_window,
@@ -141,6 +150,7 @@ pub fn run() {
             commands::mining::save_mining_settings,
             commands::mining::list_capturable_windows,
             commands::mining::set_capture_window,
+            commands::ocr::configure_auto_ocr,
             commands::ocr::read_dialogue,
             commands::ocr::accept_dialogue,
             commands::mining::recording_status,
@@ -148,6 +158,11 @@ pub fn run() {
             commands::mining::preview_mine_media,
             commands::mining::mine_to_anki,
             commands::dictionary::lookup_term,
+            commands::dictionary::haruhi_report,
+            commands::dictionary::save_suggestion,
+            commands::dictionary::unknown_ranges,
+            commands::dictionary::mining_queue,
+            commands::dictionary::remove_example,
             commands::dictionary::import_dictionary,
             commands::dictionary::import_frequencies,
             commands::dictionary::dictionary_status,
@@ -167,6 +182,9 @@ pub fn run() {
             commands::settings::set_jiten_key,
             commands::settings::test_jiten_key,
             commands::settings::delete_jiten_key,
+            commands::updates::update_info,
+            commands::updates::check_update,
+            commands::updates::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Kotozumi");

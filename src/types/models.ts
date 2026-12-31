@@ -297,10 +297,13 @@ export interface AppError {
 export type KnownState =
   "new" | "young" | "mature" | "mastered" | "blacklisted";
 export interface DictionaryMatch {
+  contextCue?: string | null;
+  ruby: [string, string][];
   matchedText: string;
   matchLen: number;
   expression: string;
   reading: string;
+  morphemes: string[];
   deinflectionChain: string[];
   posTags: string[];
   glosses: string[];
@@ -318,6 +321,7 @@ export interface DictionaryPreferences {
   directHover: boolean;
 }
 export interface DictionaryStatus {
+  jitenSynced: boolean;
   sources: [string, number, string][];
   ranks: [number, number];
   counts: Partial<Record<KnownState, number>>;

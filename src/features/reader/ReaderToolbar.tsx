@@ -1,4 +1,3 @@
-import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { History, Pin, Plug, PlugZap, RefreshCw, Type, Unplug } from "lucide-react";
 
@@ -49,10 +48,8 @@ export const READER_FONT_STACKS: Record<string, { labelKey: TranslationKey; css:
   },
 };
 
-export function ReaderToolbar() {
+export function ReaderToolbar({auto}: {auto:boolean}) {
   const { t } = useI18n();
-  const restarting = useReaderStore(s => s.restarting);
-  const restartEngine = useReaderStore(s => s.restartEngine);
   const wsStatus = useReaderStore((s) => s.wsStatus);
   const telemetry = useReaderStore((s) => s.telemetry);
   const vns = useReaderStore((s) => s.vns);
@@ -86,6 +83,7 @@ export function ReaderToolbar() {
   return (
     <header className="relative shrink-0 border-b border-white/[0.07] bg-ink-900/95 px-3 py-2.5">
       <div className="flex items-center gap-2">
+        {!auto && <>
         {/* WebSocket connection toggle */}
         <button
           type="button"
@@ -113,10 +111,6 @@ export function ReaderToolbar() {
           <span className="hidden min-[390px]:inline">{t(meta.labelKey)}</span>
         </button>
 
-        {telemetry.source === "launcher" && telemetry.vnId !== null && <button
-          type="button" title={t("engine.retry")} aria-label={t("engine.retry")}
-          className="shrink-0 rounded-lg border border-white/10 bg-ink-850 p-1.5 text-amber-soft disabled:opacity-50"
-          disabled={restarting} onClick={() => void restartEngine()}><RotateCcw size={14} className={restarting ? "animate-spin" : ""}/></button>}
         {/* Force reconnect */}
         <button
           type="button"
@@ -130,6 +124,7 @@ export function ReaderToolbar() {
           />
         </button>
 
+        </>}
         {/* Active VN session selector (custom dark select for WebKitGTK consistency) */}
         <DarkSelect
           ariaLabel={t("reader.sessionSelectAria")}

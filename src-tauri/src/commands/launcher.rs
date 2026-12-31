@@ -63,19 +63,7 @@ pub async fn launch_vn(
     }
     let settings = state.repo.get_settings().await?;
     let spec = resolve_launch_spec(&vn, &settings)?;
-    let managed = crate::hooker::enabled(&state, &vn).await?;
-    let steam = crate::hooker::steam_for(&state, &vn).await?;
-    if managed
-        && steam
-            .as_ref()
-            .is_some_and(|g| g.prefix.is_some() && !g.prefix_exists)
-    {
-        return Err(AppError::Validation("protonMissing".into()));
-    }
-    if managed {
-        crate::hooker::prepare_reader(&app, &state).await?;
-        ensure_reader_window(&app, &state).await?;
-    }
+    let steam = super::games::steam_for(&state, &vn).await?;
     let mut child = if let Some(game) = steam.as_ref() {
         crate::games::launch(game, &spec.exe_path, &spec.args).await?
     } else {
@@ -105,8 +93,8 @@ pub async fn launch_vn(
         Err(err) => tracing::warn!(vn_id = id, %err, "could not bind telemetry to launched VN"),
     }
 
-    if settings.auto_open_reader && !managed {
-        if let Err(err) = ensure_reader_window(&app, &state).await {
+    if settings.auto_open_reader || vn.auto_hook {
+        if let Err(err) = ensure_reader_window(&app, &state, false).await {
             tracing::warn!(vn_id = id, %err, "could not auto-open reader window");
         }
     }
@@ -124,19 +112,6 @@ pub async fn launch_vn(
         },
     );
 
-    if managed {
-        let engine_app = app.clone();
-        tauri::async_runtime::spawn(async move {
-            let state = engine_app.state::<AppState>();
-            if let Err(err) =
-                crate::hooker::run(&engine_app, &state, &vn, &spec, steam.as_ref()).await
-            {
-                if state.sessions.is_running(id) {
-                    let _ = engine_app.emit("hooker:error", err.to_string());
-                }
-            }
-        });
-    }
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         let exit_code = match child.wait().await {
@@ -148,7 +123,6 @@ pub async fn launch_vn(
         };
         let state = handle.state::<AppState>();
         state.sessions.remove(id);
-        state.hooker.stop(session.id).await;
 
         let fallback = state.sessions.first().map(|g| (g.vn_id, g.session_id));
         let (tracked_active, next_telemetry) = match state

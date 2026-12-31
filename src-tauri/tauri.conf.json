@@ -33,7 +33,15 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "endpoints": ["https://github.com/Weirdtions/kotozumi/releases/latest/download/latest.json"]
+    }
+  },
   "bundle": {
+    "resources": ["resources/meiki/*.txt", "resources/sudachi/*.txt", "resources/paddle/*.txt"],
     "active": true,
     "targets": [
       "nsis",
@@ -59,7 +67,10 @@
           "libgtk-3-0",
           "libsecret-1-0",
           "libayatana-appindicator3-1",
-          "libdbus-1-3"
+          "libdbus-1-3",
+          "tesseract-ocr",
+          "libgtk-layer-shell0",
+          "grim"
         ],
         "files": {
           "/usr/share/doc/kotozumi/copyright": "../LICENSE"
