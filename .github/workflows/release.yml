@@ -119,38 +119,39 @@ jobs:
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/releases/$ID" > draft.json
           jq -e --arg tag "$TAG" '.draft and .tag_name == $tag' draft.json
-          mkdir assets
+          rm -rf release-assets
+          mkdir -p release-assets
           for suffix in amd64.deb amd64.AppImage x64-setup.exe x64_en-US.msi; do
             name="Kotozumi_${TAG#v}_$suffix"
             asset=$(jq -er --arg n "$name" '.assets[]|select(.name==$n and .state=="uploaded" and .size>0)|.id' draft.json)
-            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "assets/$name"
-            test -s "assets/$name"
-            jq -e --arg n "$name" --arg sha "sha256:$(sha256sum "assets/$name" | cut -d' ' -f1)" \
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "release-assets/$name"
+            test -s "release-assets/$name"
+            jq -e --arg n "$name" --arg sha "sha256:$(sha256sum "release-assets/$name" | cut -d' ' -f1)" \
               'any(.assets[]; .name==$n and .digest==$sha)' draft.json
           done
-          test "$(dpkg-deb -f "assets/Kotozumi_${TAG#v}_amd64.deb" Version)" = "${TAG#v}"
+          test "$(dpkg-deb -f "release-assets/Kotozumi_${TAG#v}_amd64.deb" Version)" = "${TAG#v}"
       - name: Prepare Arch package before publication
         run: |
           docker run --rm -v "$PWD:/src" -w /src archlinux:base bash -euc '
             pacman -Syu --noconfirm --needed base-devel
             useradd -m builder
-            chown builder assets
-            runuser -u builder -- scripts/build-pacman.sh "assets/Kotozumi_$1_amd64.deb" "$1"
-            chown --reference=. assets
+            chown builder release-assets
+            runuser -u builder -- scripts/build-pacman.sh "release-assets/Kotozumi_$1_amd64.deb" "$1"
+            chown -R --reference=. release-assets
           ' bash "${TAG#v}"
       - name: Sign version-bound installers and latest.json and verify against the embedded key
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: scripts/sign-update.sh "${TAG#v}" assets
+        run: scripts/sign-update.sh "${TAG#v}" release-assets
       - name: Publish verified metadata and Arch package to the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" assets/*.sig assets/latest.json assets/*.pkg.tar.zst --clobber
+          gh release upload "$TAG" release-assets/*.sig release-assets/latest.json release-assets/*.pkg.tar.zst --clobber
           gh api "repos/$GITHUB_REPOSITORY/releases/$ID" > final.json
-          for file in assets/*; do
+          for file in release-assets/*; do
             jq -e --arg n "$(basename "$file")" --arg sha "sha256:$(sha256sum "$file" | cut -d' ' -f1)" \
               '.draft and any(.assets[]; .name==$n and .state=="uploaded" and .digest==$sha)' final.json
           done
