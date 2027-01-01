@@ -9,7 +9,6 @@ import subprocess
 from pathlib import Path
 
 from compare import read_results
-from screens import extend, generate
 
 ROOT = Path(__file__).resolve().parents[1]
 REVISIONS = [
@@ -136,6 +135,8 @@ async fn main() {
 
 
 def main():
+    from screens import extend, generate
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workdir", type=Path)
     parser.add_argument("output", type=Path)

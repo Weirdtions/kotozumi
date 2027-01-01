@@ -83,6 +83,7 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          KOTOZUMI_GITHUB_CLIENT_ID: ${{ vars.KOTOZUMI_GITHUB_CLIENT_ID }}
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "true"
         with:

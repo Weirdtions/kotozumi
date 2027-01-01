@@ -48,7 +48,7 @@ export KOTOZUMI_GITHUB_CLIENT_ID="Ov23liYourClientIdHere"
 pnpm tauri build
 ```
 
-For GitHub Actions release builds, add `KOTOZUMI_GITHUB_CLIENT_ID` as a repository secret or environment variable in `.github/workflows/release.yml`.
+For release builds, create the repository variable `KOTOZUMI_GITHUB_CLIENT_ID` under **Settings → Secrets and variables → Actions → Variables**. The [release workflow](../.github/workflows/release.yml) passes this public ID to the Linux and Windows builds. Never put a client secret here. Changing the variable only affects future builds.
 
 ### Behavior When `KOTOZUMI_GITHUB_CLIENT_ID` Is Absent
 

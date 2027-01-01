@@ -1,8 +1,11 @@
 # Changelog
 
-## 1.3.0 — Unreleased
+## 1.4.0 — Unreleased
 
-Changes since the 1.2.2 development snapshot.
+Changes since the published [v1.2.0](https://github.com/Weirdtions/kotozumi/releases/tag/v1.2.0). The 1.3.0 development snapshot was never published.
+
+- **Signed updates.** Windows and AppImage release builds verify the update manifest and installer before installation. Users coming from v1.2.0 must install this release manually once. Package manager installations use their own update channel.
+- **Linux distribution.** The release workflow prepares an Arch package and supports signed pacman and APT repositories on GitHub Pages. These channels require separate maintainer setup.
 
 - **KonaBench 1.0.** The [release suite](docs/benchmarks.md) now scores all seven engines separately, replays historical OCR tests and checks quality regressions by category. An [offline chart](docs/benchmark.html) compares Nagato 2.0 with eight archived OCR pipelines and five reconstructed snapshots, with search and filters by family or model. The strict mode checks individual regressions and requires exact dialogue across five renderings. Benchmark instrumentation is excluded from normal builds.
 - **Reader performance.** Nagato resizes frames with less temporary memory. Tsukasa skips redundant prefix queries and Asakura reuses its deinflection candidates. Automatic migration 0005 adds indexes for faster vocabulary counts and recent history, using about 1.84 MiB more space in the [benchmark fixture](docs/benchmarks.md). No model downloads or manual steps are required.
