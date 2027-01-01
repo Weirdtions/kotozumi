@@ -90,6 +90,26 @@ def check(base, current, budget=None, strict=False):
     return errors
 
 
+def target_failures(doc, target):
+    if not 0 <= target <= 100 or doc["engine"] != "stress" or len(doc["runs"]) < 3:
+        raise ValueError("Use a 0–100 target with at least three stress runs")
+    errors = []
+    for i, rows in enumerate(doc["runs"], 1):
+        scores = quality("stress", rows)
+        hits, total = scores["all-five"]
+        if (
+            total != 60
+            or len({r["want"] for r in rows if r["want"]}) != 60
+            or scores["blank"] != (5, 5)
+        ):
+            errors.append(
+                f"Pass {i}: expected 60 distinct dialogues and five clean controls"
+            )
+        if hits * 100 < target * total:
+            errors.append(f"Pass {i}: {hits}/{total} below {target}%")
+    return errors
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base")
@@ -100,13 +120,19 @@ if __name__ == "__main__":
         action="store_true",
         help="Reject individual losses even if offset by wins",
     )
+    parser.add_argument(
+        "--target", type=float, help="Minimum all-five percentage on every stress pass"
+    )
     args = parser.parse_args()
+    current = read_results(args.current)
     failures = check(
         read_results(args.base),
-        read_results(args.current),
+        current,
         args.p95_percent,
         args.strict,
     )
+    if args.target is not None:
+        failures.extend(target_failures(current, args.target))
     if failures:
         raise SystemExit("\n".join(failures))
     print("No measured regressions against the selected thresholds.")

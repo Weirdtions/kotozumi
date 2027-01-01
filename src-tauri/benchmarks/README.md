@@ -1,4 +1,4 @@
-# Suite fixtures
+# KonaBench 1.0 — Suite fixtures
 
 Run the suite as described in [the benchmark report](../../docs/benchmarks.md). Do not use a personal profile.
 
@@ -36,4 +36,23 @@ python3 -B -m unittest discover -s benchmarks
 
 ## Strict mode
 
+KonaBench 1.0 retains the suite v2 archive schema and the original stress fixtures. To enforce the Nagato target on every run and check individual regressions, run the following commands from `src-tauri`.
+
+```bash
+python3 -B benchmarks/run.py --engine stress /tmp/stress.json.gz
+python3 -B benchmarks/check.py --strict --target 90 ../docs/benchmarks/stress-v1.json.gz /tmp/stress.json.gz
+```
+
 Use [the strict evaluation protocol](../../docs/benchmarks.md#strict-evaluation-and-offline-chart) to run the separate paired OCR stress test, check individual regressions with `--strict` and generate the offline chart. The original `all` mode stays compatible with suite v2. Run `--engine stress` separately with the same binary. The 60 additional dialogues in `dialogue.txt` are original fixtures. Historical OCR outputs are archived in `historical.json.gz` and are never substituted for fresh inferences.
+
+### Replaying early OCR revisions
+
+From `src-tauri`, run `python3 -B benchmarks/leaderboard.py` to regenerate the offline chart from archived predictions, including [the five reconstructions](reconstructed.json.gz). This needs no historical Git objects or OCR inference.
+
+To repeat inference, the five local Git checkpoints listed in [reconstruct.py](reconstruct.py) must still be available. A fresh clone may lack these objects. Use the benchmark fonts and renderer, Rust release toolchain and bundled model assets. Run the following from `src-tauri` with a fresh destination.
+
+```bash
+python3 -B benchmarks/reconstruct.py "$(mktemp -d)" /tmp/reconstructed.json.gz
+```
+
+The harness builds isolated copies of the historical OCR paths with current dependencies. It checks model assets, rendered frame digest and page order before running three processes per snapshot. It saves one copy of the predictions only when all three agree. Compare the decompressed JSON with the archive. R1–R5 identify code snapshots, not upstream weight versions or official Nagato releases.

@@ -1,0 +1,661 @@
+{
+  "benchmark": "KonaBench 1.0 / Steam",
+  "binary": "63121549502a961764eb57e4d6db8bae7f236240f95a5f71269a08d4b57f8ec1",
+  "manifest": "90a3f0466439f8b2237eddb168ea273200ee0d10c4c42a053c3e1f0ff3639cd0",
+  "rows": [
+    {
+      "file": "1230140-5.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        249092460,
+        251732670,
+        248307235
+      ],
+      "output_sha256": "a9ec03bb7ea2826e132f80452feac00d5725373b8f703573ae392d0deae9a902"
+    },
+    {
+      "file": "1230140-6.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        240534556,
+        242532121,
+        228141914
+      ],
+      "output_sha256": "7374c977b5d0487a7e2b0cd637761c0bd8d22e73652217e769279c2d9b89cc31"
+    },
+    {
+      "file": "2106840-1.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        235093878,
+        244658912,
+        226571655
+      ],
+      "output_sha256": "02f46a93fc869fc4756ff12cf3112156db5414c3d2364bc0aa71796b54efaafc"
+    },
+    {
+      "file": "2106840-4.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        160139705,
+        170150103,
+        166038611
+      ],
+      "output_sha256": "3025d1e5f19db94d842ae79ef4a6786e5d9aed15463e9cd1a44afef14e1b1259"
+    },
+    {
+      "file": "2106840-5.jpg",
+      "hits": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "ns": [
+        195250394,
+        203734644,
+        196081909
+      ],
+      "output_sha256": "a54143c41300b1ff89796ec887254a2795647e9f95aaf3a61c4204be40fe31a2"
+    },
+    {
+      "file": "1608290-3.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        218161189,
+        230487741,
+        296885537
+      ],
+      "output_sha256": "bb1556d5f503104e7b3876acac0475d5d04ae404677477bbc742788948707c9f"
+    },
+    {
+      "file": "1608290-4.jpg",
+      "hits": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "ns": [
+        331305501,
+        359636558,
+        496888376
+      ],
+      "output_sha256": "edc0cdec85b4d02f9d8fc51c01916626c0fddd97ce354c9895d335e22ecc4b69"
+    },
+    {
+      "file": "1608290-5.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        360263126,
+        387443572,
+        452345029
+      ],
+      "output_sha256": "7cf9b311da412ff59f0dd96e093404a087aac06dac83a1d1e55414eb5142ae36"
+    },
+    {
+      "file": "648100-0.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ns": [
+        190177717,
+        211006458,
+        216392408
+      ],
+      "output_sha256": "cec353d43e547aa843ffec560ceba4ad507de774a1d3943d9e0edb3714c5c3c9"
+    },
+    {
+      "file": "648100-1.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        378159852,
+        417776512,
+        413381178
+      ],
+      "output_sha256": "3f9d079659223c1b278a30ddd603f0d7c201a182d8e5786f27ea2749b5d1433f"
+    },
+    {
+      "file": "648100-2.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        359193545,
+        372546398,
+        357739533
+      ],
+      "output_sha256": "5e2950610b47a29a352134a1106ddf1370771f9e88ca64ae2944ef200e06cddb"
+    },
+    {
+      "file": "648100-4.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ns": [
+        251705517,
+        256775680,
+        251127073
+      ],
+      "output_sha256": "d1b68dd78e9e5d9ed819d34161111eb37f6726eb5c0eddf7e82d6dfa99f9b012"
+    },
+    {
+      "file": "648100-5.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ns": [
+        265816830,
+        263540074,
+        268665960
+      ],
+      "output_sha256": "fa8933bc576bb4c2569326a6f62617b3dc6e070ea84ae862ce592d052e915f1b"
+    },
+    {
+      "file": "787480-1.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        264897894,
+        268690005,
+        261012242
+      ],
+      "output_sha256": "dbe0da7f56a45970a06e53f335eb8f310a30a624d79a8880096e66d440c9049b"
+    },
+    {
+      "file": "787480-2.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        202586710,
+        202600798,
+        195339865
+      ],
+      "output_sha256": "c4314685c856c58472be2f79bc940f45b4c8080fdd95fec45d8ebaeb8acb4bf4"
+    },
+    {
+      "file": "787480-3.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        412400502,
+        404449387,
+        403362362
+      ],
+      "output_sha256": "62a6eb253b6567a97d0ffd0cb4559b8b0079d39aae4c90bcd24037d717ce0605"
+    },
+    {
+      "file": "787480-5.jpg",
+      "hits": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "ns": [
+        158755505,
+        150430746,
+        151129416
+      ],
+      "output_sha256": "3f2e1e704e2f5aad494dc41973806c1cc3c3bc94e9816bd94d3441859494bdf0"
+    },
+    {
+      "file": "2052410-9.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        390243965,
+        365504458,
+        386943732
+      ],
+      "output_sha256": "564997b4418c8ced95d4d4f366a3ad15e41fb4fd78f068d130e4b6c4fc7a5fb5"
+    },
+    {
+      "file": "2491040-4.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        336499464,
+        312146994,
+        333579954
+      ],
+      "output_sha256": "48ecdee5269f5fc3ca20b1d29d611cd8f9e9a4071de0f63191548390924bcd66"
+    },
+    {
+      "file": "2491040-5.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ns": [
+        216383029,
+        208798178,
+        218960740
+      ],
+      "output_sha256": "ae617215b58aaae56b6571a4cdfe85154c7349041d3ccbc635ae8298bf846887"
+    },
+    {
+      "file": "2612660-0.jpg",
+      "hits": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "ns": [
+        142196410,
+        135567998,
+        149914316
+      ],
+      "output_sha256": "b23fcea1a07309255a42331069cb7e00a55675ede334095e701d2e7f8e68c9ec"
+    },
+    {
+      "file": "2612660-1.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        306756735,
+        294095502,
+        324992810
+      ],
+      "output_sha256": "94f88b6bd34f16857b2f242809b1859b2dfa4673b5e96dd37012c91bdc456306"
+    },
+    {
+      "file": "2612660-2.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ns": [
+        188289101,
+        174712182,
+        226246417
+      ],
+      "output_sha256": "031cbb16cebcb31d363a055ae4695d53e569ed06c41b6ddc56fcc7e6065e2a79"
+    },
+    {
+      "file": "2612660-4.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        234628301,
+        217919333,
+        297470175
+      ],
+      "output_sha256": "ba4be94a927f3ebd13ed1d059af7117402503d6d85031f520aec574391d7de90"
+    },
+    {
+      "file": "2089600-0.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        257263294,
+        240130753,
+        328503738
+      ],
+      "output_sha256": "66268f0602272a4057b8bb8ec16eab6cff9710977729c99cd6e5ac0aa8de3275"
+    },
+    {
+      "file": "2089600-1.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        682131849,
+        511753192,
+        629244269
+      ],
+      "output_sha256": "a58cf7513b3851f341f12e7ee71649c550fc4fe4dcb18382c6028e2fbfd334f3"
+    },
+    {
+      "file": "2597260-0.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        460010280,
+        381163471,
+        406114399
+      ],
+      "output_sha256": "d5f656bc6c945976af07196c5c37384cca73c489fece33bb253767a84dbe6aba"
+    },
+    {
+      "file": "2597260-1.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        440780716,
+        396770430,
+        413217207
+      ],
+      "output_sha256": "d8681e515db844113ecd5420906d57cad05dd55db8ef883c99a7c11463b4510c"
+    },
+    {
+      "file": "2597260-3.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        377703376,
+        361893341,
+        367970147
+      ],
+      "output_sha256": "bbf618354e578388d69e0f03a84490863a06b6d1a1db4877dd1d0f569f5c1a9a"
+    },
+    {
+      "file": "2336980-0.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        296970655,
+        287377481,
+        298585215
+      ],
+      "output_sha256": "51e5e0d8345d40aced4131aa3a767868442a27cfdd6d4c6407bfb4ced1117c84"
+    },
+    {
+      "file": "2336980-1.jpg",
+      "hits": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "ns": [
+        421296468,
+        404380627,
+        410421457
+      ],
+      "output_sha256": "e108145087674a7e4896bf018d96489a15a7f56ec69b883dac42d38369bfd812"
+    },
+    {
+      "file": "2336980-2.jpg",
+      "hits": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ns": [
+        212739041,
+        206692837,
+        203957798
+      ],
+      "output_sha256": "254ec3c7aad0b9a7e4348444664b69627cce0300da10915af8982c11c4d158e1"
+    },
+    {
+      "file": "2336980-3.jpg",
+      "hits": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "ns": [
+        229230918,
+        219947848,
+        216064625
+      ],
+      "output_sha256": "99cd3d6c79059c649c6c9c9f616b5ea48e00d24755d3043bfe743a9717067055"
+    },
+    {
+      "file": "2336980-5.jpg",
+      "hits": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "ns": [
+        154090995,
+        149241342,
+        147952132
+      ],
+      "output_sha256": "95be6b081373fd24960ef1c7d3c8ead30a406fed89ce4b113d2ffcf73e24442e"
+    },
+    {
+      "file": "2052410-0.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        98651728,
+        94728395,
+        93838275
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "2052410-1.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        98277169,
+        97010205,
+        94545890
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "2052410-2.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        99889823,
+        94694488,
+        95977249
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "2052410-3.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        100382797,
+        94724970,
+        93696242
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "2052410-5.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        98113384,
+        94795626,
+        94606668
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "1230140-1.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        95737071,
+        93624430,
+        96113014
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "1230140-2.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        96455753,
+        93463188,
+        91641596
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "1230140-3.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        98205627,
+        90363430,
+        91451270
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "1230140-4.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        98874380,
+        93533760,
+        94090263
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "1608290-0.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        97432941,
+        91495091,
+        93394213
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "1608290-1.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        97159982,
+        90989034,
+        92147726
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "1608290-2.jpg",
+      "hits": [
+        true
+      ],
+      "ns": [
+        95502226,
+        91475624,
+        90816497
+      ],
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

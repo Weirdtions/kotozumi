@@ -206,6 +206,7 @@ def aggregate(runs, details=False):
 
 
 def summarize(runs, details=False, misses=False):
+    print("KonaBench 1.0")
     print(
         "metric                      n      p50 ms      p95 ms      p99 ms     quality"
     )

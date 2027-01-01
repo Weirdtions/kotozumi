@@ -12,7 +12,7 @@ env:
   TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
 jobs:
   draft:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       id: ${{ steps.release.outputs.id }}
       tag: ${{ steps.release.outputs.tag }}
@@ -67,7 +67,7 @@ jobs:
         include:
           - os: windows-latest
             args: --bundles nsis,msi
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             args: --bundles appimage,deb
     runs-on: ${{ matrix.os }}
     steps:
@@ -83,6 +83,8 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
         with:
           releaseId: ${{ needs.draft.outputs.id }}
           tagName: ${{ needs.draft.outputs.tag }}

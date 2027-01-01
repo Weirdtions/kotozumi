@@ -120,6 +120,7 @@ def main():
             "frames": fixture.hexdigest(),
             "font": digest(args.font) if visual else None,
             "suite": 2,
+            "benchmark": "KonaBench 1.0",
             "engine": args.engine,
             "nagato": (ROOT / "nagato-ocr.version").read_text().strip(),
             "fixtures": {

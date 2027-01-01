@@ -221,14 +221,97 @@ class SuiteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             quality("stress", rows[:-1])
 
-    def test_historical_literal_and_normalized_are_separate(self):
+    def test_leaderboard_uses_only_exact_text_pages(self):
         from compare import read_results
         from leaderboard import history
 
-        exact, normalized, lines = history(
-            read_results(Path(__file__).with_name("historical.json.gz"))
+        archive = read_results(Path(__file__).with_name("historical.json.gz"))
+        scores = history(archive)
+        self.assertEqual(len(scores), 8)
+        self.assertEqual(scores[0][:3], ["PP-OCRv6 small", 44, 68])
+        self.assertEqual({r[0]: r[1] for r in scores}["Nagato 1.6"], 18)
+        self.assertTrue(all(r[2] == 68 for r in scores))
+        archive["pages"][0][2] = "誰？"
+        outputs = archive["predictions"]["Nagato 1.6"]
+        outputs[0] = "誰?"
+        before = {r[0]: r[1] for r in history(archive)}
+        outputs[0] = "誰？"
+        after = {r[0]: r[1] for r in history(archive)}
+        self.assertEqual(after["Nagato 1.6"], before["Nagato 1.6"] + 1)
+
+    def test_leaderboard_groups_versions_by_family(self):
+        from leaderboard import family
+
+        for group, names in {
+            "Nagato": ("Nagato 1.6", "Nagato 2.0"),
+            "Meiki": ("Meiki initial", "Meiki optimized", "Meiki + Miyuki"),
+            "PP-OCR": ("PP-OCRv4 JP", "PP-OCRv6 small"),
+            "Tesseract": ("Tesseract Fast", "Tesseract Best"),
+        }.items():
+            self.assertEqual({family(name) for name in names}, {group})
+        with self.assertRaises(ValueError):
+            family("Unclassified")
+
+    def test_target_requires_54_dialogues_and_clean_controls(self):
+        from check import target_failures
+        from score import STYLES
+
+        rows = [
+            {
+                "id": f"{i}-{style}",
+                "group": style,
+                "want": str(i) if i else "",
+                "got": str(i) if i else "",
+            }
+            for i in range(61)
+            for style in STYLES
+        ]
+        doc = {"engine": "stress", "runs": [rows] * 3}
+        for i in range(1, 7):
+            rows[i * 5]["got"] = "?"
+        self.assertFalse(target_failures(doc, 90))
+        rows[35]["got"] = "?"
+        self.assertTrue(target_failures(doc, 90))
+        rows[35]["got"] = "7"
+        rows[0]["got"] = "?"
+        self.assertTrue(target_failures(doc, 90))
+
+    def test_steam_dialogue_scores_are_distinct(self):
+        from real import digest, matches
+
+        targets = [(len(t), digest(t.encode())) for t in ("本当？", "本当?", "本当")]
+        self.assertEqual(matches("名前\n本 当？", targets), [True, True, True])
+        self.assertEqual(matches("本当?", targets), [False, True, True])
+        self.assertEqual(matches("本当！", targets), [False, False, True])
+        self.assertFalse(any(matches("木当？", targets)))
+
+    def test_steam_controls_and_repeatability(self):
+        from real import report
+
+        cases = [{"file": "test.jpg", "targets": []}]
+        runs = [[{"id": "test.jpg", "got": x, "ns": 1}] for x in ("", "例")]
+        with self.assertRaises(ValueError):
+            report(cases, runs, Path(__file__))
+
+    def test_reconstructed_chart(self):
+        from compare import read_results
+        from leaderboard import DOCS, ROOT, history
+        from reconstruct import REVISIONS
+
+        archive = read_results(ROOT / "historical.json.gz")
+        full = read_results(DOCS / "benchmarks/nagato-2.0-full.json.gz")
+        run = read_results(ROOT / "reconstructed.json.gz")
+        rows = history(archive, full, run)
+        self.assertEqual(len(rows), 14)
+        self.assertEqual([s["revision"] for s in run["snapshots"]], REVISIONS)
+        self.assertEqual(
+            {name: hits for name, hits, total, family, source in rows
+             if source and total == 68 and family == "Nagato"},
+            dict(zip([f"Nagato R{i}" for i in range(1, 6)], [15, 15, 8, 17, 18], strict=True)),
         )
-        self.assertEqual(len(exact), 8)
-        self.assertEqual(exact[3][1:3], [18, 68])
-        self.assertEqual(normalized[3][1:3], [65, 68])
-        self.assertTrue(all(r[2] == 400 for r in lines))
+        with self.assertRaises(ValueError):
+            history(archive, full, dict(run, passes=1))
+        with self.assertRaises(ValueError):
+            history(archive, full, dict(run, frames="different"))
+        with self.assertRaises(ValueError):
+            history(archive, full, dict(run, snapshots=run["snapshots"][:1] * 5))

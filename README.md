@@ -5,7 +5,7 @@
 <h1 align="center">Kotozumi — 言積み</h1>
 
 <p align="center">
-  A cross-platform desktop application (Linux / Wayland-Hyprland and Windows) to organize, launch, read, and mine Japanese Visual Novels with native integration for <strong>Jiten</strong>, <strong>Nagato 1.6</strong> (local Japanese OCR), and <strong>AnkiConnect</strong>.
+  A cross-platform desktop application (Linux / Wayland-Hyprland and Windows) to organize, launch, read, and mine Japanese Visual Novels with native integration for <strong>Jiten</strong>, <strong>Nagato 2.0</strong> (local Japanese OCR), and <strong>AnkiConnect</strong>.
 </p>
 
 ---
@@ -16,7 +16,7 @@
 |---|---|
 | **Library & Jiten** | Responsive cover grid with local image caching, Jiten search by title or VNDB ID, difficulty badges, vocabulary coverage bars, and secure `X-Api-Key` storage in the OS keyring. |
 | **Cross-Platform Launcher** | Direct native `.exe` execution on Windows and Linux support for `wine`, `umu-run`, and auto-discovered Steam Proton builds with `WINEPREFIX`, `LANG=ja_JP.UTF-8`, and `LC_ALL=ja_JP.UTF-8`. |
-| **[Nagato 1.6](docs/OCR_BENCHMARK.md)** | `nagato-ocr-1.6` reads Japanese dialogue offline, uses Miyuki for contextual correction and maps each glyph to the in-game dictionary. |
+| **[Nagato 2.0](docs/OCR_BENCHMARK.md)** | `nagato-ocr-2.0` reads Japanese dialogue offline, uses Miyuki for contextual correction and maps each glyph to the in-game dictionary. |
 | **[Haruhi 1.0](docs/HARUHI.md)** | `haruhi-intelligence-1.0` uses local sentence clues to rank dictionary senses. The Reader lists recurring names and suggests new words for mining from the current novel. |
 | **Miyuki** | `miyuki-context` weighs visual confidence and sentence context to resolve ambiguous Japanese characters. |
 | **Asakura** | `asakura-seg` combines Sudachi.rs and SudachiDict Core with Kotozumi’s rule-based deinflector to identify word boundaries and dictionary forms. |
@@ -190,10 +190,12 @@ pnpm tsc --noEmit && pnpm build
 # Generate the interactive benchmark report from archived predictions
 python3 -B src-tauri/benchmarks/leaderboard.py
 
-# Release suite for all seven engines, cursor lookup and SQLite
+# KonaBench 1.0 for all seven engines, cursor lookup and SQLite
 python3 -B src-tauri/benchmarks/run.py /tmp/kotozumi-results.json
 python3 -B src-tauri/benchmarks/run.py --engine miyuki --details /tmp/miyuki.json.gz
-python3 -B src-tauri/benchmarks/run.py --report --details docs/benchmarks/engines-v2.json.gz
+python3 -B src-tauri/benchmarks/run.py --report --details docs/benchmarks/nagato-2.0-full.json.gz
+python3 -B src-tauri/benchmarks/run.py --engine stress /tmp/stress.json.gz
+python3 -B src-tauri/benchmarks/check.py --strict --target 90 docs/benchmarks/stress-v1.json.gz /tmp/stress.json.gz
 
 # nagato-ocr accuracy and timing (see docs/OCR_BENCHMARK.md)
 python3 scripts/ocr-bench.py

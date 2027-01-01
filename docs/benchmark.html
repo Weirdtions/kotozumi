@@ -1,49 +1,233 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kotozumi · Benchmark</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KonaBench 1.0 · OCR Exact Page Match</title>
 <style>
 *{box-sizing:border-box}body{font:14px var(--font-sans,system-ui);color:var(--foreground,#232429);margin:0}main{max-width:1080px;margin:auto}
-header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-h2{font:normal 25px Georgia,serif;margin:0}p,footer{color:var(--muted-foreground,#636570);font-size:13px;line-height:1.5}p{margin:9px 0 20px}select,button{font:inherit;color:inherit;background:var(--card,#fafafa);border:1px solid var(--border,#dedee4);border-radius:8px;padding:8px;max-width:100%;cursor:pointer}
-.scroller{overflow-x:auto}#bars{position:relative;margin:16px 0 0 34px;height:252px;min-width:540px;display:flex;align-items:end;gap:2%;padding:0 1%}
+footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:normal 25px Georgia,serif;margin:0}p,footer{color:var(--muted-foreground,#636570);font-size:13px;line-height:1.5}p{margin:9px 0 20px}button{font:inherit;color:inherit;background:var(--card,#fafafa);border:1px solid var(--border,#dedee4);border-radius:8px;padding:8px;max-width:100%;cursor:pointer}
+.scroller{overflow-x:auto}#bars{position:relative;margin:16px 0 0 34px;height:252px;min-width:0;display:flex;align-items:end;justify-content:center;gap:2%;padding:0 1%}
 .rule{position:absolute;width:100%;left:0;height:1px;border-top:1px dashed color-mix(in srgb,currentColor 22%,transparent);pointer-events:none}
 .rule span{position:absolute;left:-32px;top:-9px;font-size:12px;color:var(--muted-foreground,#70727b)}
-.bar{position:relative;flex:1;min-width:0;border:0;padding:0;border-radius:5px 5px 0 0;min-height:2px;background:var(--ink)}
+.bar{position:relative;flex:1;max-width:168px;min-width:0;border:0;padding:0;border-radius:5px 5px 0 0;min-height:2px;background:var(--ink)}
 .bar:hover,.bar:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .bar strong{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font:600 13px var(--font-sans,system-ui);font-variant-numeric:tabular-nums}
 .name{position:absolute;top:calc(100% + 12px);right:50%;transform-origin:100% 0;transform:rotate(-52deg);white-space:nowrap;font-size:13px}
 #wrap{padding-bottom:125px;min-width:610px;padding-left:28px;padding-right:12px}
 footer{border-top:1px solid var(--border,#ddd);padding-top:12px}#read{font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--border,#ddd)}td:last-child{text-align:right} @media(min-width:1100px){main{margin-top:48px}}
-</style>
-<main><header><h2>Kotozumi · Prueba estricta</h2><select id="mode" aria-label="Métrica">
-<option>OCR · Página exacta</option><option>OCR · Página normalizada</option><option>OCR · Línea exacta</option><option>Motores · Por tarea</option><option>Nagato · Cinco estilos</option>
-</select></header><p id="note"></p>
-<div class="scroller"><div id="wrap"><div id="bars"></div></div><table hidden><thead><tr><th>Nombre</th><th>Aciertos</th><th>Sobre 100</th></tr></thead><tbody></tbody></table></div>
-<footer><span id="read" aria-live="polite"></span><button id="toggle">Ver tabla</button></footer></main>
-<script>
-const data=[[["Meiki inicial", 8, 68, "#817c92", "páginas"], ["Meiki optimizado", 17, 68, "#6876b2", "páginas"], ["Meiki + Miyuki", 18, 68, "#8870ce", "páginas"], ["Nagato 1.6", 18, 68, "#d6791b", "páginas"], ["PP-OCRv4 JP", 19, 68, "#00869c", "páginas"], ["PP-OCRv6 small", 44, 68, "#1378cf", "páginas"], ["Tesseract Fast", 5, 68, "#585a62", "páginas"], ["Tesseract Best", 4, 68, "#333743", "páginas"]], [["Meiki inicial", 13, 68, "#817c92", "páginas"], ["Meiki optimizado", 50, 68, "#6876b2", "páginas"], ["Meiki + Miyuki", 64, 68, "#8870ce", "páginas"], ["Nagato 1.6", 65, 68, "#d6791b", "páginas"], ["PP-OCRv4 JP", 19, 68, "#00869c", "páginas"], ["PP-OCRv6 small", 48, 68, "#1378cf", "páginas"], ["Tesseract Fast", 7, 68, "#585a62", "páginas"], ["Tesseract Best", 5, 68, "#333743", "páginas"]], [["Meiki inicial", 200, 400, "#817c92", "líneas"], ["Meiki optimizado", 266, 400, "#6876b2", "líneas"], ["Meiki + Miyuki", 268, 400, "#8870ce", "líneas"], ["Nagato 1.6", 270, 400, "#d6791b", "líneas"], ["PP-OCRv4 JP", 253, 400, "#00869c", "líneas"], ["PP-OCRv6 small", 334, 400, "#1378cf", "líneas"], ["Tesseract Fast", 115, 400, "#585a62", "líneas"], ["Tesseract Best", 121, 400, "#333743", "líneas"]], [["Nagato 1.6", 33, 60, "#d6791b", "diálogos exactos en 5 estilos"], ["Miyuki", 30, 32, "#8870ce", "casos exactos en ambos ejes"], ["Asakura", 254, 300, "#1378cf", "lemas, límites y candidato"], ["Tsukasa", 304, 324, "#00869c", "búsquedas y alineaciones"], ["Haruhi 1.0", 30, 32, "#6876b2", "sentidos en contexto"], ["Kyon", 120, 120, "#468254", "trazas completas"], ["Kagami", 9, 9, "#ab5461", "escenarios de fusión"]], [["Contorno", 43, 60, "#817c92", "diálogos"], ["11 px", 37, 60, "#6876b2", "diálogos"], ["Resplandor", 44, 60, "#8870ce", "diálogos"], ["Serif", 46, 60, "#d6791b", "diálogos"], ["Cursiva", 44, 60, "#00869c", "diálogos"], ["Los cinco", 33, 60, "#30323a", "diálogos"]]];
-const notes=[
-"68 páginas con texto · 400 líneas. Un solo cambio de signo, espacio, orden o salto de línea invalida la página.",
-"Mismas páginas tras normalizar Unicode (NFKC). Se conservan los espacios, la puntuación y el orden.",
-"400 líneas en su posición original. Una línea insertada o perdida puede desplazar las siguientes.",
-"Cada motor resuelve una tarea distinta. Los porcentajes miden el cumplimiento de cada prueba y no son intercambiables.",
-"Los mismos 60 diálogos en cinco estilos. La última barra exige una transcripción idéntica en los cinco."
-];
-const el=s=>document.querySelector(s),mode=el('#mode'),bars=el('#bars'),table=el('table');
-function node(tag,txt,cls){const e=document.createElement(tag);e.textContent=txt;e.className=cls||'';return e}
-function render(){
- const i=mode.selectedIndex,items=[...data[i]];
- if(i<3)items.sort((a,b)=>b[1]/b[2]-a[1]/a[2]);
- el('#note').textContent=notes[i];bars.replaceChildren();el('tbody').replaceChildren();
- for(let n=0;n<=100;n+=20){const rule=node('div','','rule');rule.style.bottom=n+'%';rule.append(node('span',n));bars.append(rule)}
- items.forEach(([name,x,y,color,unit],index)=>{
- const val=x*100/y,label=val.toLocaleString('es-ES',{maximumFractionDigits:1}),desc=name+' · '+x+' de '+y+' '+unit+' · '+label+' %';
- const btn=node('button','','bar');btn.style.height=val+'%';btn.style.setProperty('--ink',color);btn.setAttribute('aria-label',desc);
- btn.append(node('strong',label),node('span',name,'name'));bars.append(btn);
- const show=()=>el('#read').textContent=desc;
- btn.onfocus=btn.onmouseenter=btn.onclick=show;if(!index)show();
- const tr=node('tr','');tr.append(node('td',name),node('td',x+' / '+y+' '+unit),node('td',label));el('tbody').append(tr)
- })
+[data-family="Nagato"]{--ink:#008565}
+[data-family="Meiki"]{--ink:#796bd6}
+[data-family="PP-OCR"]{--ink:#1676cd}
+[data-family="Tesseract"]{--ink:#bb621b}
+.swatch{display:inline-block;vertical-align:middle;width:16px;height:16px;border-radius:3px;background:var(--ink);margin-right:6px}
+ :is(.swatch,.bar)[data-family]:not([data-family="Nagato"]){
+  background-image:conic-gradient(#fff4 25%,transparent 0 50%,#fff4 0 75%,transparent 0);
+  background-size:16px 16px;
 }
-mode.onchange=render;
-el('#toggle').onclick=()=>{table.hidden=!table.hidden;el('#wrap').hidden=!table.hidden;el('#toggle').textContent=table.hidden?'Ver tabla':'Ver gráfico'};
-render();
+#legend{display:flex;gap:10px 20px;flex-wrap:wrap;font-size:13px;margin-bottom:14px}
+#legend span{white-space:nowrap}
+:root{color-scheme:light dark;--panel:var(--popover,light-dark(#fff,#191a20));--line:var(--border,light-dark(#dedee4,#393b42));--quiet:var(--muted-foreground,light-dark(#626571,#aaaeba));--soft:var(--muted,light-dark(#f2f3f5,#272930))}
+body{color:var(--foreground,light-dark(#232429,#efeff2))}
+p,footer,.rule span{color:var(--quiet)}
+button{background:var(--soft);border-color:var(--line)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+#legend{margin:0}
+#picker{position:relative;flex:1 1 235px;max-width:336px}
+#count{width:100%;display:flex;justify-content:space-between;align-items:center;padding:9px 13px;font-weight:500}
+#panel{position:absolute;z-index:3;top:calc(100% + 5px);right:0;width:100%;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 28px #0002;border-radius:12px;padding:8px}
+.search,.actions,.option{display:flex;align-items:center;gap:6px}
+.search label,.actions button{flex:1;display:flex;align-items:center;background:var(--soft);padding:8px;border-radius:7px;min-width:0;gap:8px}
+input[type=search]{min-width:0;width:100%;font:inherit;background:transparent;color:inherit;border:0;outline:none}
+.search label:focus-within,button:focus-visible,.option:focus-within{outline:2px solid #478ce0;outline-offset:1px}
+#selected{display:grid;place-items:center}
+#selected[aria-pressed=true]{background:#008565;color:white}
+#choices{max-height:240px;overflow:auto;padding:2px;margin:6px 0}
+.option{cursor:pointer;padding:6px 8px;min-height:32px;border-radius:5px}
+.option.group{background:var(--soft);margin:5px 0;font-weight:600;gap:2px}
+.option.model{padding-left:24px}
+.option.model:hover,.actions button:hover,#count:hover{background:color-mix(in srgb,currentColor 10%,var(--panel))}
+.option small{font:11px monospace;color:var(--quiet)}
+.option input{appearance:none;flex-shrink:0;width:12px;height:12px;border:1px solid var(--quiet);border-radius:50%;margin:0 0 0 auto;cursor:pointer}
+.option input:checked{background:var(--ink);border-color:var(--ink)}
+.option input:indeterminate{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
+.actions{border-top:1px solid var(--line);padding-top:7px}
+.actions button{justify-content:space-between;border:0}
+svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#empty{text-align:center;padding:68px 0}
+#wrap{padding-bottom:136px}
+#bars{gap:clamp(7px,1vw,18px)}
+.bar strong{font-size:12px}
+@media(max-width:620px){#picker{max-width:none}.toolbar{gap:10px}}
+</style>
+<main>
+<h1>KonaBench 1.0 · OCR Exact Page Match</h1>
+<p>68 pages · 400 lines. Every character, space, punctuation mark and line break must match in order.</p>
+<div class="toolbar">
+  <div id="legend" aria-label="OCR families"></div>
+  <div id="picker">
+    <button id="count" aria-expanded="false" aria-controls="panel"><span></span><svg viewBox="0 0 24 24"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"/></svg></button>
+    <div id="panel" hidden>
+      <div class="search">
+        <label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" placeholder="Search models…" aria-label="Search models" autocomplete="off">
+        </label>
+        <button id="selected" aria-pressed="false" aria-label="Show selected only" title="Show selected only"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 9v5l-4 2v-7z"/></svg></button>
+      </div>
+      <div id="choices" role="group" aria-label="Models by family"></div>
+      <div class="actions">
+        <button id="clear">Clear<svg viewBox="0 0 24 24"><path d="M3 6h17M3 12h10M3 18h7m5-4 6 6m0-6-6 6"/></svg></button>
+        <button id="all">Select all<svg viewBox="0 0 24 24"><path d="M3 6h17M3 12h10M3 18h7m3-2 3 3 6-7"/></svg></button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="empty" hidden>Select a model to display its score.</div>
+<div class="scroller">
+  <div id="wrap"><div id="bars"></div></div>
+  <table hidden>
+    <thead><tr><th>OCR engine</th><th>Exact pages</th><th>Match rate</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+<p>R1–R5 are reconstructed snapshots of Kotozumi’s early OCR code. They are not numbered releases.</p>
+<footer><span id="read" aria-live="polite"></span><button id="toggle">Show table</button></footer>
+</main>
+<script>
+const data = [["Nagato 2.0", 63, 68, "Nagato", null], ["PP-OCRv6 small", 44, 68, "PP-OCR", null], ["PP-OCRv4 JP", 19, 68, "PP-OCR", null], ["Meiki + Miyuki", 18, 68, "Meiki", null], ["Nagato 1.6", 18, 68, "Nagato", null], ["Nagato R5", 18, 68, "Nagato", "c4c763c8"], ["Meiki optimized", 17, 68, "Meiki", null], ["Nagato R4", 17, 68, "Nagato", "2f467501"], ["Nagato R1", 15, 68, "Nagato", "d7aa93a2"], ["Nagato R2", 15, 68, "Nagato", "01f38390"], ["Meiki initial", 8, 68, "Meiki", null], ["Nagato R3", 8, 68, "Nagato", "dcce8240"], ["Tesseract Fast", 5, 68, "Tesseract", null], ["Tesseract Best", 4, 68, "Tesseract", null]];
+const bars = document.querySelector('#bars');
+const table = document.querySelector('table');
+const toggle = document.querySelector('#toggle');
+function node(tag, text, cls = '') {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = cls;
+  return el;
+}
+function swatch(family) {
+  const icon = node('span', '', 'swatch');
+  icon.dataset.family = family;
+  icon.setAttribute('aria-hidden', 'true');
+  return icon;
+}
+const picker = document.querySelector('#picker');
+const count = document.querySelector('#count');
+const panel = document.querySelector('#panel');
+const search = panel.querySelector('input');
+const selectedOnly = document.querySelector('#selected');
+const choices = document.querySelector('#choices');
+const read = document.querySelector('#read');
+const selected = new Set(data.map(row => row[0]));
+const families = [...new Set(data.map(row => row[3]))];
+for (const family of families) {
+  const entry = node('span', family);
+  entry.prepend(swatch(family));
+  document.querySelector('#legend').append(entry);
+}
+
+function setSelection(names, checked) {
+  names.forEach(name => checked ? selected.add(name) : selected.delete(name));
+  draw();
+  list();
+}
+
+function list() {
+  const focused = document.activeElement.dataset.choice;
+  const scroll = choices.scrollTop;
+  choices.replaceChildren();
+  const query = search.value.trim().toLowerCase();
+  const filtered = data.filter(([name,,,family,source]) =>
+    (selectedOnly.getAttribute('aria-pressed') !== 'true' || selected.has(name)) &&
+    [name, family, source, source && 'reconstructed'].filter(Boolean).join(' ').toLowerCase().includes(query));
+  function option(title, family, names, group, source) {
+    const label = node('label', '', group ? 'option group' : 'option model');
+    label.dataset.family = family;
+    if (group) label.append(swatch(family));
+    label.append(node('span', title));
+    if (source) label.append(node('small', source));
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.dataset.choice = title;
+    box.checked = names.every(name => selected.has(name));
+    box.indeterminate = !box.checked && names.some(name => selected.has(name));
+    box.onchange = () => setSelection(names, box.checked);
+    label.append(box);
+    choices.append(label);
+  }
+  for (const family of families) {
+    const rows = filtered.filter(r => r[3] === family);
+    if (!rows.length) continue;
+    option(family, family, rows.map(r => r[0]), true);
+    for (const [name,,,,source] of rows) option(name, family, [name], false, source);
+  }
+  if (!filtered.length) choices.append(node('p', 'No matching models.'));
+  choices.scrollTop = scroll;
+  if (focused) {
+    const match = [...choices.querySelectorAll('input')].find(el => el.dataset.choice === focused);
+    (match || search).focus({preventScroll:true});
+  }
+}
+function openPanel(open) {
+  panel.hidden = !open;
+  count.setAttribute('aria-expanded', String(open));
+  if (open) {
+    list();
+    search.focus();
+  }
+}
+count.onclick = () => openPanel(panel.hidden);
+search.oninput = list;
+selectedOnly.onclick = () => {
+  selectedOnly.setAttribute('aria-pressed', String(selectedOnly.getAttribute('aria-pressed') !== 'true'));
+  list();
+};
+document.querySelector('#clear').onclick = () => setSelection(data.map(r => r[0]), false);
+document.querySelector('#all').onclick = () => setSelection(data.map(r => r[0]), true);
+document.addEventListener('pointerdown', e => { if (!picker.contains(e.target)) openPanel(false); });
+picker.onkeydown = e => {
+  if (e.key === 'Escape' && !panel.hidden) {
+    e.preventDefault();
+    openPanel(false);
+    count.focus();
+  }
+};
+picker.onfocusout = e => { if (e.relatedTarget && !picker.contains(e.relatedTarget)) openPanel(false); };
+
+function draw() {
+  const rows = data.filter(r => selected.has(r[0]));
+  count.firstElementChild.textContent = rows.length + ' of ' + data.length + ' models';
+  document.querySelector('#empty').hidden = rows.length !== 0;
+  document.querySelector('.scroller').hidden = !rows.length;
+  toggle.disabled = !rows.length;
+  bars.replaceChildren();
+  table.querySelector('tbody').replaceChildren();
+  read.textContent = '';
+  document.querySelector('#wrap').style.minWidth = Math.max(320, rows.length * 46 + 65) + 'px';
+  for (let n = 0; n <= 100; n += 20) {
+    const rule = node('div', '', 'rule');
+    rule.style.bottom = n + '%';
+    rule.append(node('span', n));
+    bars.append(rule);
+  }
+  rows.forEach(([name, hits, total, family, source], index) => {
+    const rate = 100 * hits / total;
+    const label = rate.toFixed(1) + '%';
+    const desc = name + (source ? ' · ' + source : '') + ' · ' + hits + ' of ' + total + ' exact pages · ' + label;
+    const bar = node('button', '', 'bar');
+    bar.style.height = rate + '%';
+    bar.dataset.family = family;
+    bar.setAttribute('aria-label', desc);
+    bar.append(node('strong', label), node('span', name, 'name'));
+    bars.append(bar);
+    const show = () => document.querySelector('#read').textContent = desc;
+    bar.onfocus = bar.onmouseenter = bar.onclick = show;
+    if (!index) show();
+    const row = node('tr', '');
+    row.append(node('td', name), node('td', hits + ' / ' + total), node('td', label));
+    row.firstChild.prepend(swatch(family));
+    table.querySelector('tbody').append(row);
+  });
+}
+draw();
+toggle.onclick = () => {
+  table.hidden = !table.hidden;
+  document.querySelector('#wrap').hidden = !table.hidden;
+  toggle.textContent = table.hidden ? 'Show table' : 'Show chart';
+};
 </script></html>

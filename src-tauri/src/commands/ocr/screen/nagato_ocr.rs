@@ -1,6 +1,7 @@
 //! nagato-ocr combines MeikiOCR, Sudachi and selective PP-OCRv6 verification. Keep one set of sessions
 //! across frames, serialized off the async runtime to bound CPU and RAM.
 mod context;
+mod fusion;
 mod paddle;
 mod resample;
 use super::{Frame, Line};
@@ -261,7 +262,10 @@ impl Engine {
     fn read(&mut self, img: &RgbImage) -> ort::Result<Vec<Line>> {
         let mut lines = vec![];
         let mut budget = 4;
-        for region in infer(&mut self.detect, img, [960, 544], 0.33)? {
+        let regions = infer(&mut self.detect, img, [960, 544], 0.33)?;
+        let mut remaining = regions.len();
+        for region in regions {
+            remaining -= 1;
             let Prediction { w, h, .. } = region;
             let vertical = h * 4 > w * 5;
             let (x, y, w, h) = crop_bounds(img, &region);
@@ -337,21 +341,25 @@ impl Engine {
             if vertical {
                 self.recheck_column(&crop, &mut kept)?;
             }
-            // Only spend extra CPU on uncertain horizontal kanji. The original
-            // detector remains the source of coordinates and line ordering.
-            if !vertical
-                && budget > 0
-                && kept.len() >= 3
-                && w <= h * 27
+            // Reserve a slot for each remaining region before spending spare
+            // capacity on typography. Weak kanji always have priority.
+            let weak_kanji = kept.len() >= 3
                 && kept
                     .iter()
-                    .any(|p| matches!(p.2, '一'..='鿿') && p.3 < if h <= 16 { 0.62 } else { 0.25 })
+                    .any(|p| matches!(p.2, '一'..='鿿') && p.3 < if h <= 16 { 0.62 } else { 0.25 });
+            if !vertical
+                && budget > 0
+                && w <= h * 27
+                && (weak_kanji || (budget > remaining && fusion::needs_review(&kept, h)))
             {
                 if let Some(reader) = &mut self.backup {
                     budget -= 1;
                     match reader.read(&crop) {
                         Ok(second) => {
-                            paddle::reconcile(&mut kept, &second);
+                            if weak_kanji {
+                                paddle::reconcile(&mut kept, &second);
+                            }
+                            fusion::verify(&mut kept, &second, w, h);
                         }
                         Err(e) => {
                             tracing::warn!(%e,"Secondary OCR unavailable");
@@ -361,6 +369,9 @@ impl Engine {
                 }
             }
             context::correct(&mut kept, &chars, vertical);
+            if !vertical {
+                fusion::typography(&mut kept, h);
+            }
             // Ellipsis dots often score poorly on translucent choice menus.
             // Keep their positions but measure confidence on readable glyphs.
             let mut confidence = 0.;
@@ -455,6 +466,7 @@ impl Engine {
                 (0, l.center(), l.x)
             }
         });
+        fusion::join_fragments(&mut lines);
         Ok(lines)
     }
 }
@@ -508,7 +520,7 @@ async fn screenshots() {
         match name {
             "KOTO_MA" => assert!(text.contains("まったくもう") && text.contains("冗談")),
             "KOTO_CHOICES" => {
-                assert_eq!(text, "ううん……誰……?\n……リリス……?");
+                assert_eq!(text, "ううん……誰……？\n……リリス……？");
                 for (x, y, c) in [
                     (800., 558., 'う'),
                     (844., 558., 'う'),

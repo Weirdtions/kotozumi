@@ -1,6 +1,6 @@
 # nagato-ocr evaluation
 
-**Nagato 1.6** is the display name of Kotozumi's local Japanese OCR engine. Its technical identifier is `nagato-ocr-1.6`. The Rust module uses `nagato_ocr` because Rust identifiers cannot contain hyphens. The UI, logs and benchmark runner read [the engine version](../src-tauri/nagato-ocr.version) independently of the app version. Update that file when releasing a new engine and keep historical scores tied to the version tested.
+**Nagato 2.0** is the display name of Kotozumi's local Japanese OCR engine. Its technical identifier is `nagato-ocr-2.0`. The Rust module uses `nagato_ocr` because Rust identifiers cannot contain hyphens. The UI, logs and benchmark runner read [the engine version](../src-tauri/nagato-ocr.version) independently of the app version. Update that file when releasing a new engine and keep historical scores tied to the version tested.
 
 ## Components
 
@@ -16,7 +16,18 @@ Kotozumi implements image preprocessing, crop selection, character alignment, co
 
 Sudachi.rs and SudachiDict Core provide linguistic analysis. JMdict provides definitions. Tesseract Best and PP-OCRv4 were evaluated separately.
 
-## Running the benchmark
+## nagato-ocr-2.0
+
+Nagato 2.0 updates the Rust inference pipeline. All third-party weights, their licenses and the Tesseract fallback remain unchanged. No additional model download is required.
+
+- MeikiOCR supplies character boxes. Small type, uncertain glyphs, quotation marks and irregular horizontal spacing can trigger a second read with PP-OCRv6 small. The budget remains four crops per frame. Weak kanji take precedence over optional checks when there are more regions than slots. Vertical recognition keeps its existing path.
+- Beyond the original kanji check, the new verifier aligns both strings around a single edit. It can recover a missing glyph when there is room for a box and the surrounding text agrees. A paired quotation style change requires strong evidence for both marks. Tiny kanji have a separate confidence margin.
+- Japanese sentence punctuation is rendered at full width. The engine estimates character pitch to distinguish full-width numbers and initials from narrow Latin runs. These are heuristics. The image alone may not uniquely identify a Unicode width.
+- Adjacent fragments on one baseline can share a line. Overlapping suffixes are suppressed and character centers are translated into the merged box for pointer lookup.
+
+See [KonaBench 1.0](benchmarks.md#nagato-20) for release results, limitations and raw predictions.
+
+## Running the historical benchmark
 
 Run `python3 scripts/ocr-bench.py` from the project root. The generator uses Pillow and Noto Sans/Serif CJK (Japanese face at TTC index 0). The Rust test uses the same bundled Meiki models, line filtering and history extraction as the Reader. No game, cloud service or display capture is required.
 

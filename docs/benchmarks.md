@@ -1,4 +1,8 @@
-# Kotozumi release benchmarks
+# KonaBench 1.0 — Kotozumi release benchmarks
+
+[Steam field test](benchmarks/steam.md) · 34 real Japanese passages from 11 titles and 12 empty controls, scored separately from synthetic stress.
+
+The [Nagato 2.0 results](#nagato-20) use the [strict five-style test](#strict-evaluation-and-offline-chart). [Open the offline comparison](benchmark.html). KonaBench 1.0 names the existing tests and retains the v2 file format for direct replay.
 
 The [current protocol](#engine-suite-v2) separates seven engines. The original v1 reference application is commit `c7654197bcfe11343dcd0572994b5d6e9a2f83ce` with the suite and its feature-gated OCR adapter added. The suite exercises the Rust library without launching a desktop, game or network service. All data is synthetic or bundled, and each pass uses a fresh temporary SQLite database.
 
@@ -173,33 +177,85 @@ Same Linux host and CPU affinity as v1. Each pass processed 241 OCR frames conta
 
 [Interactive report](benchmark.html) · [Archived historical predictions](../src-tauri/benchmarks/historical.json.gz) · [Paired stress run](benchmarks/stress-v1.json.gz)
 
-The historical chart rescored archived outputs from eight CPU pipelines against the same 68 text pages (400 lines) in their original order. The blank control is excluded from this denominator. Pages reuse content across styles. These are historical pipeline comparisons, not independent new runs or tests of individual weights. See [model origins and rendering protocol](OCR_BENCHMARK.md). The three modes score literal page equality, NFKC page equality preserving spaces and order, and literal line equality by position. The captioned Meiki + Miyuki condition includes Sudachi. Predictions are stored as ordered strings with LF separators.
+The offline chart compares 14 OCR runs on the same 68 text pages (400 lines). Each page must match exactly, including punctuation, whitespace and line order. The blank control is excluded. Use the model count menu to search by name or source hash, toggle families or individual entries and filter the table and chart together. See [model origins and rendering protocol](OCR_BENCHMARK.md).
 
-| Archived pipeline | Exact pages / 68 | NFKC pages / 68 | Exact lines / 400 |
-|---|---:|---:|---:|
-| Meiki initial | 8 | 13 | 200 |
-| Meiki optimized | 17 | 50 | 266 |
-| Meiki + Miyuki | 18 | 64 | 268 |
-| Nagato 1.6 | 18 | 65 | 270 |
-| PP-OCRv4 JP | 19 | 19 | 253 |
-| PP-OCRv6 small | 44 | 48 | 334 |
-| Tesseract Fast | 5 | 7 | 115 |
-| Tesseract Best | 4 | 5 | 121 |
+Solid teal bars identify Nagato releases and reconstructed snapshots. Checkerboards group the other pipelines by their underlying OCR family, including Meiki + Miyuki, which uses Kotozumi's own contextual correction. Each family keeps the same color across variants.
+
+**Version history.** The earliest recorded engine version is 1.6. The archived Meiki runs predate the Nagato version labels. We rebuilt five earlier `meiki.rs` snapshots from local Git checkpoints. R1–R5 are chart labels only. No verified mapping links these snapshots to Nagato 1.0–1.5. Application tags do not identify OCR versions.
+
+Each snapshot ran three times on the same CPU fixtures with the same rendered frame digest. All three passes agreed on every page within each snapshot. The [prediction archive](../src-tauri/benchmarks/reconstructed.json.gz) includes full commit and source blob IDs. See the [replay instructions](../src-tauri/benchmarks/README.md#replaying-early-ocr-revisions) for dependencies and checkpoint availability.
+
+| OCR pipeline | Exact pages / 68 |
+|---|---:|
+| Nagato 2.0 | 63 |
+| PP-OCRv6 small | 44 |
+| PP-OCRv4 JP | 19 |
+| Nagato 1.6 | 18 |
+| Meiki + Miyuki | 18 |
+| Nagato R5 · `c4c763c8` · PP-OCR verification and context | 18 |
+| Meiki optimized | 17 |
+| Nagato R4 · `2f467501` · contrast and vertical text | 17 |
+| Nagato R1 · `d7aa93a2` · early Meiki detector | 15 |
+| Nagato R2 · `01f38390` · ellipses and confidence | 15 |
+| Nagato R3 · `dcce8240` · bounds and character corrections | 8 |
+| Meiki initial | 8 |
+| Tesseract Fast | 5 |
+| Tesseract Best | 4 |
+
+The 14 entries include overlapping implementations. R3 reproduced Meiki initial, R4 reproduced Meiki optimized and R5 reproduced Nagato 1.6 on all 69 frames. R1 and R2 tied on exact pages but differed on 11 transcriptions. Every reconstructed pipeline returned empty text for the blank control.
 
 **Stress v1.** Sixty additional original Japanese lines appear in five paired 960×540 scenes. These include short responses, choices, numbers, confusable characters and complex kanji. For each line the output must match every Unicode scalar in all five renderings. No trimming, punctuation folding, partial credit or best-of-five selection is allowed. A separate NFKC diagnostic isolates compatibility differences. Five empty scenes check hallucinations. No new weights were used. This small public regression set is not a hidden sample of real games.
 
-On the same pinned CPU and release binary, 33/60 dialogues passed all five conditions (55%), rising to 42/60 after NFKC (70%). Individual exact scores were 43/60 outlined with noise, 37/60 at 11 px, 44/60 with glow, 46/60 in low-contrast serif near the edge and 44/60 in oblique text. Across the 300 nonblank scenes, 214 were exact with 117 edits over 3,240 reference characters (3.61% CER). All five controls stayed empty. Three runs produced identical predictions. P50/P95/P99 across 915 inferences including controls were 106.56/128.86/142.46 ms. At 11 px errors included 約束 → 束 and 齧る → 留る.
-
-**Engine view.** The chart keeps different tasks in a fixed order. It does not rank their relative intelligence. Nagato must pass all five treatments. Miyuki must pass both orientations per case. Asakura needs the lemma, both boundaries and a rule candidate. Tsukasa counts each of the 300 top spellings with a definition available and 24 alignments as one case. Haruhi uses cued contexts, Kyon complete traces and Kagami the nine merge scenarios. Secondary controls and timings remain available in the CLI. These criteria differ from the original v2 scores above.
+For Nagato 1.6 on the same pinned CPU and release binary, 33/60 dialogues passed all five conditions (55%), rising to 42/60 after NFKC (70%). Individual exact scores were 43/60 outlined with noise, 37/60 at 11 px, 44/60 with glow, 46/60 in low-contrast serif near the edge and 44/60 in oblique text. Across the 300 nonblank scenes, 214 were exact with 117 edits over 3,240 reference characters (3.61% CER). All five controls stayed empty. Three runs produced identical predictions. P50/P95/P99 across 915 inferences including controls were 106.56/128.86/142.46 ms. At 11 px errors included 約束 → 束 and 齧る → 留る.
 
 From `src-tauri` after the standard release build, use fresh filenames for both runs.
 
 ```bash
 python3 -B benchmarks/run.py --engine stress --details /tmp/stress.json.gz
 python3 -B benchmarks/run.py --report --misses /tmp/stress.json.gz
-python3 -B benchmarks/check.py --strict ../docs/benchmarks/stress-v1.json.gz /tmp/stress.json.gz
+python3 -B benchmarks/check.py --strict --target 90 ../docs/benchmarks/stress-v1.json.gz /tmp/stress.json.gz
 python3 -B benchmarks/check.py --strict ../docs/benchmarks/engines-v2.json.gz /tmp/full.json.gz
-python3 -B benchmarks/leaderboard.py --full /tmp/full.json.gz --stress /tmp/stress.json.gz --out /tmp/report.html
+python3 -B benchmarks/leaderboard.py --full /tmp/full.json.gz --out /tmp/report.html
 ```
 
-Use `python3 -B benchmarks/leaderboard.py` to rebuild the checked-in HTML from the saved archives. Historical views stay frozen. The last two views use the selected runs. The strict gate requires at least three runs per archive and rejects losses per recorded criterion on each case, including a new error offset by a win elsewhere. SQL outputs must remain identical. Latency enforcement stays opt-in with `--p95-percent` on comparable hosts. A passing gate means no measured loss against the chosen reference, not perfect accuracy.
+Use `python3 -B benchmarks/leaderboard.py` to rebuild the checked-in HTML from the saved archives. The eight archived pipelines stay frozen. The report adds the selected engine to the exact-page chart after checking the frame hashes, page labels and order. The five-style stress test runs separately in the CLI. The optional `--target 90` gate requires at least 54 of 60 distinct dialogues and all five blank controls in every pass. It applies independently of per-case regression checks. The strict gate requires at least three runs per archive and rejects losses per recorded criterion on each case, including a new error offset by a win elsewhere. SQL outputs must remain identical. Latency enforcement stays opt-in with `--p95-percent` on comparable hosts. A passing gate means no measured loss against the chosen reference, not perfect accuracy.
+
+## Nagato 2.0
+
+**KonaBench 1.0 target: 90/100.** Nagato 2.0 (`nagato-ocr-2.0`) scored **95/100** on the paired stress task. It read 57 of 60 dialogues exactly in all five renderings, up from 33 with Nagato 1.6. Each pass scored the same 60 dialogues. Repetitions measure timing and determinism, not extra test cases.
+
+| Stress metric | Nagato 1.6 | Nagato 2.0 |
+|---|---:|---:|
+| All five exact | 33/60 | 57/60 |
+| All five after NFKC (diagnostic only) | 42/60 | 57/60 |
+| Outline | 43/60 | 58/60 |
+| Micro (11 px) | 37/60 | 59/60 |
+| Glow | 44/60 | 60/60 |
+| Serif | 46/60 | 60/60 |
+| Tilt | 44/60 | 60/60 |
+| Exact frames | 214/300 | 297/300 |
+| Character errors | 117/3,240 (3.61%) | 3/3,240 (0.09%) |
+| Clean negative controls | 5/5 | 5/5 |
+| P50 / P95 / P99, ms | 106.56 / 128.86 / 142.46 | 92.67 / 117.39 / 121.83 |
+
+[Stress predictions](benchmarks/nagato-2.0-stress.json.gz) · [Full suite](benchmarks/nagato-2.0-full.json.gz) · [Engine changes](OCR_BENCHMARK.md#nagato-20)
+
+The remaining errors are a final ！ read as 」 at 11 px, ふたつ read as ふたっ and a missing leading … in ……君も？ with outline. No text was emitted for the five empty scenes. The reference strings, rendering code and scoring logic are unchanged from `7f4da6d`. Both stress archives pass fixture identity checks. **These are development-set results.** We inspected failed images while tuning the verifier. The score cannot be interpreted as the probability of a correct reading in an unseen game.
+
+Measurements used three processes per workload and the same release binary for both Nagato 2.0 workloads, pinned to CPUs 0,2,4,6. Timings include all controls. Selective verification can consume more CPU, especially on tiny text. The final 2027-01-01 run is faster than the archived 1.6 run, but CPU load was not isolated. An earlier 2.0 candidate with identical stress predictions measured 159.09 and 113.97 ms median in two runs of the same binary. Do not attribute the observed timing difference to the engine alone.
+
+### Broader checks
+
+| Workload | Nagato 1.6 | Nagato 2.0 |
+|---|---:|---:|
+| Single-line exact | 36/48 | 48/48 |
+| Historical literal pages | 18/68 | 63/68 |
+| Historical NFKC pages | 65/68 | 65/68 |
+| Historical literal lines by position | 270/400 | 388/400 |
+| Challenge lines, legacy normalization | 133/144 | 135/144 |
+| Three-line corpus, exact pages | 51/100 | 92/100 |
+| Three-line corpus, NFKC pages | 94/100 | 95/100 |
+| Three-line corpus, CER | 1.22% | 0.20% |
+| Three-line corpus, P50 / P95 / P99, ms | 169.86 / 214.69 / 243.56 | 141.06 / 216.39 / 260.33 |
+
+Most of the historical literal improvement is typography. The number of NFKC-exact historical pages stayed flat. Longer pages can take more time at the tail. The first candidate lost individual characters in four additional scenes. We reserved verification slots for weak kanji and protected narrow digits surrounded by whitespace, then reran both suites. The final archives passed both strict quality checks against 1.6. The three-line corpus and challenge cases were also inspected during development. Separate local tests used four user-provided screenshots for text and selected cursor positions. Those screenshots are not distributed.
